@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة. منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لكل درس، أسئلة حقيقية من الوزارة مكتوب مصدرها، متراكم ومهام وتقدم وكلمات وقوانين.">
+<meta name="keywords" content="مذاكرتي, أولى ثانوي, تانية ثانوي, تالتة ثانوي, بكالوريا, ثانوية عامة, أسئلة وزارة, امتحان كل درس, مقالي">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة">
+<meta property="og:description" content="منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لكل درس، وأسئلة حقيقية من الوزارة مكتوب مصدرها وسنتها.">
+<meta property="og:locale" content="ar_EG">
+<link rel="icon" href="data:,">
+<title>مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:"Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:#060b1c;
+    color:#eef2ff;
+    overflow-x:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  ::selection{background:rgba(59,130,246,.45)}
+
+  /* ---------- ambient liquid background ---------- */
+  .bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:
+    radial-gradient(120% 90% at 50% -10%,#16265c 0%,#0a1230 42%,#060b1c 100%)}
+  .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.75;will-change:transform}
+  .blob.b1{width:520px;height:520px;background:#2563eb;top:-180px;inset-inline-start:-140px;animation:drift1 16s ease-in-out infinite alternate}
+  .blob.b2{width:460px;height:460px;background:#7c3aed;top:22%;inset-inline-end:-200px;opacity:.55;animation:drift2 20s ease-in-out infinite alternate}
+  .blob.b3{width:420px;height:420px;background:#db2777;top:58%;inset-inline-start:-220px;opacity:.38;animation:drift1 22s ease-in-out infinite alternate-reverse}
+  .blob.b4{width:380px;height:380px;background:#0ea5e9;bottom:-200px;inset-inline-end:6%;opacity:.4;animation:drift2 18s ease-in-out infinite alternate-reverse}
+  @keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,50px) scale(1.12)}}
+  @keyframes drift2{from{transform:translate(0,0) scale(1.08)}to{transform:translate(-60px,70px) scale(.96)}}
+  .bg::after{content:"";position:absolute;inset:0;
+    background:radial-gradient(90% 60% at 50% 0%,transparent 40%,rgba(3,6,16,.55) 100%)}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  /* ---------- glass ---------- */
+  .glass{
+    background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(255,255,255,.07));
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.04),0 24px 60px rgba(2,6,23,.45);
+    backdrop-filter:blur(18px) saturate(150%);
+    -webkit-backdrop-filter:blur(18px) saturate(150%);
+  }
+
+  /* ---------- hero ---------- */
+  .hero{padding:52px 0 30px;display:grid;gap:44px;align-items:center}
+  .hero-copy{text-align:center}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:7px 16px;border-radius:999px;font-size:13.5px;font-weight:700;color:#bae6fd;
+    background:rgba(56,189,248,.13);border:1px solid rgba(56,189,248,.38);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:#38bdf8;box-shadow:0 0 12px #38bdf8;animation:pulse 2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.35);opacity:.65}}
+
+  .app-icon{
+    width:118px;height:118px;margin:26px auto 6px;border-radius:32px;
+    display:grid;place-items:center;position:relative;
+    background:linear-gradient(140deg,#38bdf8 0%,#3b82f6 34%,#8b5cf6 68%,#ec4899 108%);
+    box-shadow:0 26px 55px rgba(59,130,246,.45),0 8px 22px rgba(236,72,153,.28),
+      inset 0 2px 3px rgba(255,255,255,.65),inset 0 -10px 22px rgba(30,27,75,.35);
+    animation:floaty 5.5s ease-in-out infinite;
+  }
+  .app-icon::after{content:"";position:absolute;inset:4px 4px 52% 4px;border-radius:28px 28px 60px 60px;
+    background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0));pointer-events:none}
+  .app-icon svg{width:66px;height:66px;filter:drop-shadow(0 4px 8px rgba(15,23,42,.35))}
+  @keyframes floaty{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-10px) rotate(1deg)}}
+
+  h1{font-size:clamp(56px,13vw,92px);font-weight:900;line-height:1.15;margin:10px 0 4px;letter-spacing:-.5px;
+    background:linear-gradient(180deg,#fff 30%,#bcd4ff 78%,#93b8ff);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 10px 30px rgba(59,130,246,.35))}
+  .subtitle{font-size:clamp(19px,4.6vw,26px);font-weight:600;color:#c7d6ff;margin:0 0 8px}
+  .lede{font-size:16.5px;line-height:1.95;color:#9fb0d8;max-width:520px;margin:0 auto 30px}
+  .lede b{color:#dbe7ff}
+
+  .dl-btn{
+    position:relative;overflow:hidden;isolation:isolate;
+    display:inline-flex;align-items:center;justify-content:center;gap:12px;
+    min-height:64px;padding:16px 46px;border-radius:999px;border:1px solid rgba(255,255,255,.45);
+    font-family:inherit;font-size:21px;font-weight:800;color:#fff;text-decoration:none;cursor:pointer;
+    background:linear-gradient(180deg,#5db2ff 0%,#2f8bff 45%,#1d6ff2 100%);
+    box-shadow:0 18px 42px rgba(37,99,235,.55),inset 0 2px 2px rgba(255,255,255,.75),inset 0 -8px 16px rgba(12,52,140,.45);
+    transition:transform .18s cubic-bezier(.34,1.8,.5,1),box-shadow .25s ease;
+  }
+  .dl-btn::before{content:"";position:absolute;inset:3px 3px 55% 3px;border-radius:999px;z-index:-1;
+    background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0))}
+  .dl-btn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 24px 52px rgba(37,99,235,.65),inset 0 2px 2px rgba(255,255,255,.8),inset 0 -8px 16px rgba(12,52,140,.45)}
+  .dl-btn:active{transform:scale(.93);transition-duration:.08s}
+  .dl-btn svg{width:26px;height:26px;flex:none}
+  .ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:-1;
+    background:radial-gradient(circle,rgba(255,255,255,.85) 0%,rgba(255,255,255,0) 65%);
+    transform:translate(-50%,-50%) scale(0);animation:rip .65s ease-out forwards}
+  @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+  .dl-note{margin:16px 0 0;font-size:14.5px;color:#8fa3cf;font-weight:600}
+  .dl-note .sep{opacity:.5;margin:0 6px}
+  .num{font-family:Inter,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+
+  /* stats */
+  .stats{display:flex;flex-wrap:nowrap;gap:10px;justify-content:center;margin-top:34px}
+  .stat{border-radius:20px;padding:14px 10px;flex:1;max-width:150px;text-align:center}
+  .stat .v{font-size:clamp(21px,5.6vw,27px);white-space:nowrap;font-weight:800;line-height:1.25;
+    background:linear-gradient(180deg,#fff,#a9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .stat .k{font-size:13.5px;color:#93a7d4;font-weight:600;margin-top:2px}
+
+  /* ---------- phone mockup ---------- */
+  .phone-zone{display:flex;justify-content:center;perspective:1200px}
+  .phone{
+    width:min(350px,88vw);border-radius:52px;padding:11px;position:relative;
+    background:linear-gradient(160deg,#3a4767,#141c33 40%,#0a1124);
+    border:1px solid rgba(255,255,255,.28);
+    box-shadow:0 50px 100px rgba(1,4,14,.75),0 18px 44px rgba(59,130,246,.25),
+      inset 0 1px 2px rgba(255,255,255,.5);
+    transform:rotate(-2deg);
+    animation:phoneFloat 7s ease-in-out infinite;
+  }
+  @keyframes phoneFloat{0%,100%{transform:rotate(-2deg) translateY(0)}50%{transform:rotate(-.6deg) translateY(-12px)}}
+  .screen{
+    border-radius:42px;overflow:hidden;position:relative;
+    background:radial-gradient(130% 70% at 85% -5%,#2b3f7d 0%,transparent 55%),
+               radial-gradient(110% 60% at 5% 30%,#3b2a6e 0%,transparent 55%),
+               linear-gradient(180deg,#131d3d,#0a1128 70%);
+    padding:16px 16px 14px;
+  }
+  .screen::before{content:"";position:absolute;top:9px;inset-inline-start:50%;transform:translateX(50%);
+    width:104px;height:26px;border-radius:999px;background:#04081a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .statusbar{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#c9d7fb;
+    padding:4px 8px 14px;font-family:Inter,sans-serif;font-weight:600}
+  .statusbar .icons{display:flex;gap:6px;align-items:center;opacity:.9}
+
+  .sheet{border-radius:30px;padding:18px 16px 16px}
+  .sheet-head{display:flex;align-items:flex-start;gap:12px}
+  .subject-ico{width:52px;height:52px;flex:none;border-radius:17px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#d946ef,#7c3aed);
+    box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 10px 22px rgba(168,85,247,.45)}
+  .subject-ico svg{width:30px;height:30px}
+  .sheet-head h3{margin:0;font-size:23px;font-weight:800;line-height:1.4}
+  .sheet-head p{margin:2px 0 0;font-size:14px;color:#a9bce4;font-weight:600}
+  .close-x{margin-inline-start:auto;width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#dbe7ff;font-size:16px}
+  .crumb{font-size:12.5px;color:#8498c4;margin:12px 2px 0;font-weight:600}
+  .qmeta{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:#c7d6ff;margin:14px 2px 10px}
+  .qmeta .tag{background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.4);color:#fcd34d;
+    border-radius:8px;padding:1px 9px;font-size:12.5px}
+  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:14px}
+  .progress i{display:block;height:100%;width:10%;border-radius:99px;
+    background:linear-gradient(90deg,#38bdf8,#818cf8,#e879f9);box-shadow:0 0 14px rgba(129,140,248,.8)}
+  .qcard{border-radius:22px;padding:18px 16px;background:rgba(10,18,42,.55);
+    border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .qcard p{margin:0;font-size:17.5px;line-height:2.05;font-weight:600;color:#f2f6ff}
+  .qcard .src{margin-top:12px;font-size:12.5px;color:#7e93c2;font-weight:600}
+  .ltr{direction:ltr;unicode-bidi:isolate;font-family:Inter,"Noto Sans Arabic",sans-serif;font-weight:700;white-space:nowrap}
+  sup{font-size:.62em}
+  .answer-label{font-size:14px;font-weight:800;color:#dbe7ff;margin:16px 2px 9px}
+  .answer-box{border-radius:20px;padding:16px;min-height:74px;color:#7288b5;font-size:15px;font-weight:600;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13)}
+  .reveal{margin-top:14px;border-radius:18px;padding:15px 16px;display:flex;justify-content:space-between;align-items:center;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#5db2ff;font-weight:800;font-size:15.5px}
+  .correct-btn{margin-top:14px;border-radius:999px;padding:15px;text-align:center;font-weight:800;font-size:18px;color:#fff;
+    background:linear-gradient(180deg,#5db2ff,#1d6ff2);border:1px solid rgba(255,255,255,.45);
+    box-shadow:0 14px 32px rgba(37,99,235,.5),inset 0 2px 2px rgba(255,255,255,.7),inset 0 -6px 14px rgba(12,52,140,.45)}
+  .tabbar{margin-top:16px;border-radius:24px;padding:9px 6px;display:flex;justify-content:space-between;
+    font-size:12px;font-weight:700;color:#8fa3cf}
+  .tabbar span{flex:1;text-align:center;padding:7px 2px;border-radius:14px;white-space:nowrap}
+  .tabbar .on{color:#fff;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+
+  /* ---------- sections ---------- */
+  section{padding:44px 0 8px}
+  .sec-title{font-size:clamp(27px,6vw,38px);font-weight:900;margin:0 0 8px;text-align:center}
+  .sec-sub{text-align:center;color:#93a7d4;font-size:16px;line-height:1.9;margin:0 auto 30px;max-width:560px}
+
+  .features{display:grid;gap:16px}
+  .feature{border-radius:28px;padding:26px 24px;transition:transform .35s cubic-bezier(.34,1.4,.5,1)}
+  .feature:hover{transform:translateY(-5px)}
+  .feature .ico{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;margin-bottom:16px;
+    box-shadow:inset 0 2px 2px rgba(255,255,255,.55),inset 0 -8px 16px rgba(15,23,42,.3)}
+  .feature .ico svg{width:30px;height:30px}
+  .ico.blue{background:linear-gradient(145deg,#38bdf8,#2563eb);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(37,99,235,.45)}
+  .ico.violet{background:linear-gradient(145deg,#c084fc,#7c3aed);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(124,58,237,.45)}
+  .ico.pink{background:linear-gradient(145deg,#f9a8d4,#db2777);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(219,39,119,.4)}
+  .ico.green{background:linear-gradient(145deg,#6ee7b7,#059669);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(5,150,105,.42)}
+  .ico.amber{background:linear-gradient(145deg,#fcd34d,#d97706);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(217,119,6,.42)}
+  .ico.cyan{background:linear-gradient(145deg,#67e8f9,#0891b2);box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 14px 28px rgba(8,145,178,.42)}
+  .feature h3{margin:0 0 8px;font-size:21px;font-weight:800}
+  .feature p{margin:0;color:#a9bce4;font-size:15.5px;line-height:1.95}
+
+  .steps{border-radius:32px;padding:30px 24px 14px}
+  .step{display:flex;gap:16px;padding:14px 0;align-items:flex-start}
+  .step + .step{border-top:1px solid rgba(255,255,255,.09)}
+  .step .n{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;
+    font-family:Inter,sans-serif;font-weight:800;font-size:18px;color:#fff;
+    background:linear-gradient(160deg,#5db2ff,#7c3aed);
+    box-shadow:inset 0 2px 2px rgba(255,255,255,.6),0 10px 22px rgba(99,102,241,.45)}
+  .step h3{margin:4px 0 4px;font-size:17.5px;font-weight:800}
+  .step p{margin:0;color:#93a7d4;font-size:15px;line-height:1.9}
+
+  .final{margin:48px 0 10px;border-radius:34px;padding:42px 24px;text-align:center;position:relative;overflow:hidden}
+  .final::before{content:"";position:absolute;inset:auto -20% -70% -20%;height:220px;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(59,130,246,.5),transparent);filter:blur(30px)}
+  .final h2{position:relative;font-size:clamp(26px,6vw,36px);font-weight:900;margin:0 0 10px}
+  .final p{position:relative;color:#a9bce4;line-height:1.95;margin:0 auto 26px;max-width:480px;font-size:16px}
+  .final .dl-btn{position:relative}
+
+  footer{text-align:center;padding:36px 20px 44px;color:#7288b5;font-size:15px;font-weight:600;line-height:2}
+  footer .brand{color:#c7d6ff;font-weight:800}
+
+  /* reveal on scroll — content is visible by default; where scroll-driven
+     animations are supported, sections rise in as they enter the viewport */
+  @keyframes rise-in{from{transform:translateY(20px) scale(.99)}to{transform:none}}
+  @supports (animation-timeline: view()){
+    .reveal-up{animation:rise-in .8s cubic-bezier(.22,1.2,.36,1) both;
+      animation-timeline:view();animation-range:entry 0% entry 45%}
+    .d1{animation-range:entry 4% entry 50%}
+    .d2{animation-range:entry 8% entry 55%}
+  }
+
+  @media (min-width:900px){
+    .hero{grid-template-columns:1.08fr .92fr;padding:72px 0 40px;gap:30px}
+    .hero-copy{text-align:start}
+    .app-icon{margin-inline:0}
+    .lede{margin-inline:0}
+    .stats{justify-content:flex-start}
+    .features{grid-template-columns:repeat(3,1fr)}
+    .steps{padding:34px 40px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    html{scroll-behavior:auto}
+    .reveal-up{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+</div>
+
+<main class="wrap">
+
+  <!-- ===== Hero ===== -->
+  <div class="hero">
+    <div class="hero-copy">
+      <span class="badge"><span class="dot"></span>أولى وتانية وتالتة ثانوي</span>
+
+      <div class="app-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M32 14c-4.5-3.6-10.5-5-17-5v38c6.5 0 12.5 1.4 17 5 4.5-3.6 10.5-5 17-5V9c-6.5 0-12.5 1.4-17 5Z" fill="#fff"/>
+          <path d="M32 14v38" stroke="#8b5cf6" stroke-width="3" stroke-linecap="round"/>
+          <path d="M20 18c3-.2 5.6.3 8 1.6M20 26c3-.2 5.6.3 8 1.6M20 34c3-.2 5.6.3 8 1.6" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>
+          <path d="M44 18c-3-.2-5.6.3-8 1.6M44 26c-3-.2-5.6.3-8 1.6M44 34c-3-.2-5.6.3-8 1.6" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <h1>مذاكرتي</h1>
+      <p class="subtitle">لأولى وتانية وتالتة ثانوي — بكالوريا وثانوية عامة</p>
+      <p class="lede">سجّل بسنتك وشعبتك وافتح على <b>منهجك انت كامل</b>: امتحان اختيارات ومقالي لكل درس، <b>أسئلة حقيقية من الوزارة</b> مكتوب مصدرها وسنتها، ومتراكمك ومهامك وتقدمك في مكان واحد.</p>
+
+      <a class="dl-btn" href="Mozakrty.apk" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/>
+        </svg>
+        حمّل البرنامج
+      </a>
+      <p class="dl-note">نسخة <span class="num">3.3</span><span class="sep">•</span>أندرويد<span class="sep">•</span>حوالي <span class="num">6.9</span> ميجا<span class="sep">•</span>مجاني</p>
+
+      <div class="stats" aria-label="محتوى البرنامج">
+        <div class="stat glass"><div class="v num">68,000+</div><div class="k">سؤال اختيارات ومقالي</div></div>
+        <div class="stat glass"><div class="v num">3</div><div class="k">سنوات دراسية</div></div>
+        <div class="stat glass"><div class="v num">2</div><div class="k">نظامين: بكالوريا وعام</div></div>
+      </div>
+    </div>
+
+    <!-- ===== Phone mockup ===== -->
+    <div class="phone-zone reveal-up in">
+      <div class="phone" role="img" aria-label="شكل شاشة الأسئلة المقالية في برنامج مذاكرتي">
+        <div class="screen">
+          <div class="statusbar" aria-hidden="true">
+            <span>11:08</span>
+            <span class="icons">
+              <svg width="17" height="12" viewBox="0 0 18 12" fill="#c9d7fb"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".45"/></svg>
+              <svg width="25" height="12" viewBox="0 0 27 12" fill="none"><rect x=".7" y=".7" width="21" height="10.6" rx="3.2" stroke="#c9d7fb" opacity=".6"/><rect x="2.4" y="2.4" width="8" height="7.2" rx="1.8" fill="#c9d7fb"/><path d="M24.5 4v4a2.2 2.2 0 0 0 0-4Z" fill="#c9d7fb" opacity=".6"/></svg>
+            </span>
+          </div>
+
+          <div class="sheet glass">
+            <div class="sheet-head">
+              <div class="subject-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" aria-hidden="true">
+                  <circle cx="12" cy="12" r="1.8" fill="#fff" stroke="none"/>
+                  <ellipse cx="12" cy="12" rx="10" ry="4.2"/>
+                  <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(60 12 12)"/>
+                  <ellipse cx="12" cy="12" rx="10" ry="4.2" transform="rotate(120 12 12)"/>
+                </svg>
+              </div>
+              <div>
+                <h3>مقالي</h3>
+                <p>التيار الكهربي وقانون أوم</p>
+              </div>
+              <span class="close-x" aria-hidden="true">✕</span>
+            </div>
+            <p class="crumb">الفصل الأول — التيار الكهربي وقانون أوم وقانونا كيرشوف</p>
+
+            <div class="qmeta">سؤال <span class="num">2</span> من <span class="num">20</span> <span aria-hidden="true">•</span> <span class="tag">مسألة</span> <span aria-hidden="true">•</span> <span class="num">2</span> درجة</div>
+            <div class="progress" aria-hidden="true"><i></i></div>
+
+            <div class="qcard">
+              <p>موصل يمر به تيار شدته <span class="ltr">2A</span> لمدة <span class="ltr">10s</span>. احسب كمية الشحنة المارة عبر مقطع منه، وعدد الإلكترونات الحرة المارة (شحنة الإلكترون <span class="ltr">1.6×10<sup>−19</sup>C</span>).</p>
+              <p class="src">سؤال تدريبي على نمط الامتحان</p>
+            </div>
+
+            <p class="answer-label">إجابتك</p>
+            <div class="answer-box">اكتب إجابتك هنا زي ما هتكتبها في الامتحان…</div>
+
+            <div class="reveal"><span>إظهار الإجابة النموذجية</span><span aria-hidden="true">⌄</span></div>
+            <div class="correct-btn">✓ صحح إجابتي</div>
+          </div>
+
+          <nav class="tabbar glass" aria-hidden="true">
+            <span>النهارده</span><span>الدروس</span><span>المتراكم</span><span>كلمات</span><span class="on">تقدمي</span>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Features ===== -->
+  <section aria-labelledby="features-title">
+    <h2 class="sec-title reveal-up" id="features-title">ليه «مذاكرتي»؟</h2>
+    <p class="sec-sub reveal-up">برنامج معمول على قد يوم طالب الثانوي، من أول يوم في أولى لحد ليلة آخر امتحان في تالتة.</p>
+
+    <div class="features">
+      <article class="feature glass reveal-up">
+        <div class="ico blue" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="m8.8 12.6 2.2 2.2 4.2-4.6"/><path d="M8.8 7.6h6.4"/></svg>
+        </div>
+        <h3>امتحان اختيارات ومقالي لكل درس</h3>
+        <p>لكل درس في منهجك امتحان اختيارات وامتحان مقالي، وكل مرة تحل بتجيلك أسئلة جديدة ما شفتهاش قبل كده، فمفيش حفظ للإجابات.</p>
+      </article>
+
+      <article class="feature glass reveal-up d1">
+        <div class="ico violet" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7L12 3Z"/><path d="M18.6 15.4l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z"/></svg>
+        </div>
+        <h3>أسئلة حقيقية من الوزارة</h3>
+        <p>أسئلة من امتحانات سابقة ونماذج استرشادية رسمية، عليها شارة خضراء بسنتها ومصدرها وبتظهر الأول في الامتحان. والسؤال التدريبي مكتوب عليه إنه تدريبي، فانت عارف دايماً بتحل إيه.</p>
+      </article>
+
+      <article class="feature glass reveal-up d2">
+        <div class="ico pink" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 4.9 7.4 4.3 4.5 4.3v14c2.9 0 5.5.6 7.5 2.2 2-1.6 4.6-2.2 7.5-2.2v-14c-2.9 0-5.5.6-7.5 2.2Z"/><path d="M12 6.5v14"/></svg>
+        </div>
+        <h3>مقالي بتصحيح فوري</h3>
+        <p>اكتب إجابتك زي ما هتكتبها في الامتحان، وصححها وخد درجتك وملاحظاتك على طول، مع الإجابة النموذجية قدامك تقارن بيها.</p>
+      </article>
+
+      <article class="feature glass reveal-up">
+        <div class="ico green" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>
+        </div>
+        <h3>سنتك وشعبتك من أول مرة</h3>
+        <p>سجّل باسمك وسنتك، واختار بكالوريا أو ثانوية عامة وشعبتك، وهتلاقي منهجك انت بس بمواده ودروسه، من غير لخبطة مناهج تانية.</p>
+      </article>
+
+      <article class="feature glass reveal-up d1">
+        <div class="ico amber" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-8"/><path d="M3 19h18"/></svg>
+        </div>
+        <h3>المتراكم ومهامك وتقدمك</h3>
+        <p>شوف اللي متراكم عليك وخلّصه درس درس، تابع مهامك اليومية، واعرف تقدمك في كل مادة بنسبة واضحة قدام عينك.</p>
+      </article>
+
+      <article class="feature glass reveal-up d2">
+        <div class="ico cyan" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>
+        </div>
+        <h3>كلمات وقوانين وصوت وصور</h3>
+        <p>كلمات إنجليزي وقوانين للمراجعة السريعة، واشرح الدرس بصوتك وسجّله، وصوّر صفحات الدرس واحفظها جنبه ترجع لها أي وقت.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== Install steps ===== -->
+  <section aria-labelledby="install-title">
+    <h2 class="sec-title reveal-up" id="install-title">التثبيت في دقيقة</h2>
+    <p class="sec-sub reveal-up">أربع خطوات بس، والبرنامج يبقى على موبايلك.</p>
+
+    <div class="steps glass reveal-up">
+      <div class="step">
+        <span class="n">1</span>
+        <div>
+          <h3>حمّل الملف</h3>
+          <p>دوس زرار «حمّل البرنامج» واستنى التحميل يخلص، حجمه حوالي ٦٫٩ ميجا بس.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="n">2</span>
+        <div>
+          <h3>افتح الملف</h3>
+          <p>افتح ملف البرنامج من إشعار التحميل أو من مجلد التنزيلات.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="n">3</span>
+        <div>
+          <h3>اسمح بالتثبيت من كروم أول مرة</h3>
+          <p>أندرويد هيطلب منك السماح بالتثبيت من كروم أول مرة بس، فعّلها وكمل.</p>
+        </div>
+      </div>
+      <div class="step">
+        <span class="n">4</span>
+        <div>
+          <h3>ثبّت وافتح</h3>
+          <p>دوس «تثبيت»، وبعد ما يخلص افتح «مذاكرتي» وسجّل بسنتك وشعبتك وابدأ أول درس.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Final CTA ===== -->
+  <div class="final glass reveal-up">
+    <h2>جاهز تبدأ؟</h2>
+    <p>حمّل «مذاكرتي» دلوقتي، سجّل بسنتك وشعبتك، وخلّي كل درس وراه امتحان صغير يثبّته في دماغك.</p>
+    <a class="dl-btn" href="Mozakrty.apk" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/>
+      </svg>
+      حمّل البرنامج
+    </a>
+    <p class="dl-note" style="position:relative">نسخة <span class="num">3.3</span><span class="sep">•</span>أندرويد<span class="sep">•</span>حوالي <span class="num">6.9</span> ميجا<span class="sep">•</span>مجاني</p>
+  </div>
+
+  <footer>
+    <span class="brand">مذاكرتي</span> — رفيقك من أولى ثانوي لحد آخر امتحان في تالتة<br>
+    بالتوفيق للجميع ان شاء الله المطور زياد ابو الحسن
+  </footer>
+</main>
+
+<script>
+  // Liquid droplet ripple on the download buttons
+  document.querySelectorAll('.dl-btn').forEach(function (btn) {
+    btn.addEventListener('pointerdown', function (ev) {
+      var r = btn.getBoundingClientRect();
+      var size = Math.max(r.width, r.height) * 2.2;
+      var rip = document.createElement('span');
+      rip.className = 'ripple';
+      rip.style.width = rip.style.height = size + 'px';
+      rip.style.left = (ev.clientX - r.left) + 'px';
+      rip.style.top = (ev.clientY - r.top) + 'px';
+      btn.appendChild(rip);
+      setTimeout(function () { rip.remove(); }, 700);
+    });
+  });
+</script>
+</body>
+</html>

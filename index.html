@@ -267,6 +267,11 @@
     html{scroll-behavior:auto}
     .reveal-up{animation:none}
   }
+
+  .public-counts{display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+  .public-counts.show{display:flex}
+  .public-count{padding:10px 18px;border-radius:999px;font-size:15px}
+  .public-count b{font-size:19px}
 </style>
 </head>
 <body>
@@ -312,6 +317,10 @@
         <div class="stat glass"><div class="v num">68,000+</div><div class="k">سؤال اختيارات ومقالي</div></div>
         <div class="stat glass"><div class="v num">3</div><div class="k">سنوات دراسية</div></div>
         <div class="stat glass"><div class="v num">2</div><div class="k">نظامين: بكالوريا وعام</div></div>
+      </div>
+      <div class="public-counts" id="public-counts" aria-label="عدد التحميلات والزيارات">
+        <span class="public-count glass">⬇️ <b class="num" id="download-count">…</b> تحميل للبرنامج</span>
+        <span class="public-count glass">👁️ <b class="num" id="visit-count">…</b> زيارة للموقع</span>
       </div>
     </div>
 
@@ -502,6 +511,39 @@
       setTimeout(function () { rip.remove(); }, 700);
     });
   });
+</script>
+<script data-goatcounter="https://mozakrty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+  // GoatCounter events + public counters (download count visible on page)
+  (function () {
+    function gcEvent(path, title) {
+      if (window.goatcounter && window.goatcounter.count) {
+        window.goatcounter.count({ path: path, title: title, event: true });
+      }
+    }
+    document.querySelectorAll('.dl-btn').forEach(function (b) {
+      b.addEventListener('click', function () { gcEvent('download', 'تحميل البرنامج'); });
+    });
+    document.querySelectorAll('.web-btn').forEach(function (b) {
+      b.addEventListener('click', function () { gcEvent('web-app', 'استخدام البرنامج من المتصفح'); });
+    });
+    function loadCount(url, elId) {
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (d) {
+        document.getElementById(elId).textContent = d.count;
+        return true;
+      }).catch(function () { return false; });
+    }
+    Promise.all([
+      loadCount('https://mozakrty.goatcounter.com/counter/download.json', 'download-count'),
+      loadCount('https://mozakrty.goatcounter.com/counter/TOTAL.json', 'visit-count')
+    ]).then(function (ok) {
+      // Show only if public counters are enabled; otherwise stay hidden gracefully
+      if (ok[0] || ok[1]) document.getElementById('public-counts').classList.add('show');
+    });
+  })();
 </script>
 </body>
 </html>

@@ -106,6 +106,20 @@
     background:radial-gradient(circle,rgba(255,255,255,.85) 0%,rgba(255,255,255,0) 65%);
     transform:translate(-50%,-50%) scale(0);animation:rip .65s ease-out forwards}
   @keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+  .web-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:10px;
+    min-height:64px;padding:16px 34px;border-radius:999px;margin-inline-start:12px;vertical-align:top;
+    font-family:inherit;font-size:19px;font-weight:800;color:#dbe7ff;text-decoration:none;cursor:pointer;
+    background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.05) 55%,rgba(255,255,255,.09));
+    border:1px solid rgba(255,255,255,.32);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 18px 42px rgba(2,6,23,.4);
+    backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+    transition:transform .18s cubic-bezier(.34,1.8,.5,1),background .25s ease;
+  }
+  .web-btn:hover{transform:translateY(-2px) scale(1.02);background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.08) 55%,rgba(255,255,255,.14))}
+  .web-btn:active{transform:scale(.93);transition-duration:.08s}
+  .web-btn svg{width:24px;height:24px;flex:none}
+  @media (max-width:640px){.web-btn{margin-inline-start:0;margin-top:14px}}
   .dl-note{margin:16px 0 0;font-size:14.5px;color:#8fa3cf;font-weight:600}
   .dl-note .sep{opacity:.5;margin:0 6px}
   .num{font-family:Inter,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
@@ -286,6 +300,12 @@
         </svg>
         حمّل البرنامج
       </a>
+      <a class="web-btn" href="app.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#dbe7ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/>
+        </svg>
+        استخدم البرنامج من المتصفح
+      </a>
       <p class="dl-note">نسخة <span class="num">4.0</span><span class="sep">•</span>أندرويد <span class="num">7.0+</span><span class="sep">•</span>حوالي <span class="num">7.2</span> ميجا<span class="sep">•</span>مجاني</p>
 
       <div class="stats" aria-label="محتوى البرنامج">
@@ -450,6 +470,12 @@
         <path d="M12 3v12"/><path d="m6.5 10.5 5.5 5.5 5.5-5.5"/><path d="M4 20h16"/>
       </svg>
       حمّل البرنامج
+    </a>
+      <a class="web-btn" href="app.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#dbe7ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a13.5 13.5 0 0 1 0 18"/><path d="M12 3a13.5 13.5 0 0 0 0 18"/>
+      </svg>
+      استخدم البرنامج من المتصفح
     </a>
     <p class="dl-note" style="position:relative">نسخة <span class="num">4.0</span><span class="sep">•</span>أندرويد <span class="num">7.0+</span><span class="sep">•</span>حوالي <span class="num">7.2</span> ميجا<span class="sep">•</span>مجاني</p>
   </div>

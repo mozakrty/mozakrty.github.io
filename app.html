@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="مذاكرتي على المتصفح — منهجك وامتحاناتك ومتراكمك وتقدمك لأولى وتانية وتالتة ثانوي.">
+<meta name="theme-color" content="#060b1c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f8bff'/%3E%3Cpath d='M32 16c-4-3.2-9.3-4.4-15-4.4v33.6c5.7 0 11 1.2 15 4.4 4-3.2 9.3-4.4 15-4.4V11.6c-5.7 0-11 1.2-15 4.4Z' fill='%23fff'/%3E%3C/svg%3E">
+<title>مذاكرتي — نسخة المتصفح</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#060b1c;--text:#eef2ff;--muted:#9fb0d8;--faint:#7288b5;
+  --glass:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(255,255,255,.07));
+  --glass-solid:rgba(16,25,54,.72);--border:rgba(255,255,255,.16);--border-soft:rgba(255,255,255,.09);
+  --input:rgba(255,255,255,.06);--shadow:0 24px 60px rgba(2,6,23,.45);
+  --blue:#2f8bff;--violet:#8b5cf6;--pink:#ec4899;--green:#22c55e;--amber:#f59e0b;--red:#f87171;
+  --radius:24px;--nav-h:74px;
+}
+html[data-theme="light"]{
+  --bg:#eef3ff;--text:#14204a;--muted:#4c5d8f;--faint:#7183ad;
+  --glass:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.5) 55%,rgba(255,255,255,.66));
+  --glass-solid:rgba(255,255,255,.82);--border:rgba(70,100,190,.22);--border-soft:rgba(70,100,190,.14);
+  --input:rgba(255,255,255,.65);--shadow:0 24px 55px rgba(60,90,180,.18);
+}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;min-height:100dvh}
+button,input,select,textarea{font-family:inherit;color:inherit}
+button{cursor:pointer}
+.num,.ltr{font-family:Inter,"Noto Sans Arabic",sans-serif;font-variant-numeric:tabular-nums}
+.ltr{direction:ltr;unicode-bidi:isolate}
+::selection{background:rgba(59,130,246,.45)}
+:focus-visible{outline:3px solid rgba(56,189,248,.65);outline-offset:2px}
+
+/* ambient liquid background */
+.bg{position:fixed;inset:0;z-index:-2;overflow:hidden;background:radial-gradient(120% 90% at 50% -10%,#16265c 0%,#0a1230 42%,#060b1c 100%)}
+html[data-theme="light"] .bg{background:radial-gradient(120% 90% at 50% -10%,#dbeafe 0%,#eef3ff 55%,#e3ebff 100%)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.7;will-change:transform}
+html[data-theme="light"] .blob{opacity:.45}
+.b1{width:520px;height:520px;background:#2563eb;top:-180px;inset-inline-start:-140px;animation:drift1 16s ease-in-out infinite alternate}
+.b2{width:460px;height:460px;background:#7c3aed;top:22%;inset-inline-end:-200px;opacity:.5;animation:drift2 20s ease-in-out infinite alternate}
+.b3{width:420px;height:420px;background:#db2777;top:58%;inset-inline-start:-220px;opacity:.34;animation:drift1 22s ease-in-out infinite alternate-reverse}
+.b4{width:380px;height:380px;background:#0ea5e9;bottom:-200px;inset-inline-end:6%;opacity:.36;animation:drift2 18s ease-in-out infinite alternate-reverse}
+@keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,50px) scale(1.12)}}
+@keyframes drift2{from{transform:translate(0,0) scale(1.08)}to{transform:translate(-60px,70px) scale(.96)}}
+
+.glass{background:var(--glass);border:1px solid var(--border);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),var(--shadow);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%)}
+.card{border-radius:var(--radius);padding:20px}
+.card h2,.card h3{margin:0 0 8px}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:13.5px}
+.press{transition:transform .18s cubic-bezier(.34,1.8,.5,1),box-shadow .25s ease,background .2s ease}
+.press:hover{transform:translateY(-2px)}
+.press:active{transform:scale(.94);transition-duration:.08s}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.99)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s cubic-bezier(.22,1.2,.36,1) both}
+.rise2{animation-delay:.06s}.rise3{animation-delay:.12s}
+
+/* ---------- layout: phone first (bottom tab bar) ---------- */
+.shell{display:block}
+.sidebar{display:none}
+.main{max-width:760px;margin:0 auto;padding:18px 16px calc(var(--nav-h) + 34px + env(safe-area-inset-bottom,0px))}
+.topbar{display:flex;align-items:center;gap:12px;padding:6px 2px 16px}
+.logo{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none;color:#fff;font-size:23px;
+  background:linear-gradient(140deg,#38bdf8,#3b82f6 34%,#8b5cf6 68%,#ec4899 108%);
+  box-shadow:0 14px 30px rgba(59,130,246,.45),inset 0 2px 3px rgba(255,255,255,.65)}
+.brand{font-size:24px;font-weight:900;line-height:1.2}
+.brand-sub{font-size:13px;color:var(--muted);font-weight:600}
+.topbar .spacer{flex:1}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:var(--input);font-size:19px;display:grid;place-items:center}
+.tabbar{position:fixed;inset-inline:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;
+  display:flex;gap:2px;padding:8px 6px;border-radius:26px;background:var(--glass-solid);
+  border:1px solid var(--border);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 22px 50px rgba(2,6,23,.5);
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+.tab{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:12px;padding:7px 2px;border-radius:17px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .18s cubic-bezier(.34,1.8,.5,1),background .2s,color .2s}
+.tab .ic{font-size:19px;line-height:1}
+.tab:active{transform:scale(.9)}
+.tab.on{color:var(--text);background:rgba(127,160,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px var(--border)}
+footer.site{text-align:center;padding:30px 10px 6px;color:var(--faint);font-size:14.5px;font-weight:600;line-height:2.1}
+footer.site a{color:#4ade80;font-weight:800;text-decoration:none}
+
+/* ---------- generic UI ---------- */
+h1.page{font-size:clamp(27px,6vw,38px);font-weight:900;margin:4px 0 4px}
+.lede{color:var(--muted);line-height:1.9;margin:0 0 18px}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:50px;padding:12px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
+  font-size:16.5px;font-weight:800;color:#fff;text-decoration:none;
+  background:linear-gradient(180deg,#5db2ff,#2f8bff 45%,#1d6ff2);
+  box-shadow:0 16px 36px rgba(37,99,235,.45),inset 0 2px 2px rgba(255,255,255,.7),inset 0 -7px 14px rgba(12,52,140,.4)}
+.btn::before{content:"";position:absolute;inset:3px 3px 55% 3px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0));pointer-events:none}
+.btn.green{background:linear-gradient(180deg,#4ade80,#16a34a);box-shadow:0 16px 36px rgba(22,163,74,.4),inset 0 2px 2px rgba(255,255,255,.7)}
+.btn.violet{background:linear-gradient(180deg,#c084fc,#7c3aed);box-shadow:0 16px 36px rgba(124,58,237,.42),inset 0 2px 2px rgba(255,255,255,.7)}
+.btn.ghost{background:var(--input);color:var(--text);border-color:var(--border);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.ghost::before{display:none}
+.btn.danger{background:linear-gradient(180deg,#f87171,#dc2626);box-shadow:0 16px 36px rgba(220,38,38,.35),inset 0 2px 2px rgba(255,255,255,.6)}
+.btn.sm{min-height:42px;padding:8px 18px;font-size:14.5px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.block{width:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:9px 17px;border-radius:999px;border:1px solid var(--border);
+  background:var(--input);font-weight:800;font-size:14.5px;color:var(--muted)}
+.chip.on{color:#fff;background:linear-gradient(180deg,#5db2ff,#1d6ff2);border-color:rgba(255,255,255,.45);
+  box-shadow:0 10px 24px rgba(37,99,235,.45),inset 0 2px 2px rgba(255,255,255,.65)}
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:800;margin-bottom:7px;font-size:15px}
+.input,select.input,textarea.input{width:100%;padding:14px 16px;border-radius:17px;border:1px solid var(--border);
+  background:var(--input);font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+textarea.input{min-height:110px;resize:vertical;line-height:1.9}
+.input::placeholder{color:var(--faint)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1;min-width:0}
+.grid{display:grid;gap:16px}
+.grid-2{grid-template-columns:1fr}
+.stack{display:grid;gap:16px}
+.empty{text-align:center;padding:30px 18px;color:var(--muted);line-height:1.95}
+.empty .big{font-size:42px;display:block;margin-bottom:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:800;border:1px solid var(--border);background:var(--input);color:var(--muted)}
+.badge.ministry{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.55);color:#4ade80;font-size:13.5px;padding:7px 15px}
+html[data-theme="light"] .badge.ministry{color:#15803d}
+.badge.archive{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5);color:#fbbf24}
+html[data-theme="light"] .badge.archive{color:#b45309}
+.badge.training{background:rgba(56,189,248,.13);border-color:rgba(56,189,248,.4);color:#7dd3fc}
+html[data-theme="light"] .badge.training{color:#0369a1}
+.progress{height:10px;border-radius:99px;background:rgba(127,160,255,.16);overflow:hidden}
+.progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#818cf8,#e879f9);box-shadow:0 0 14px rgba(129,140,248,.7);transition:width .6s cubic-bezier(.22,1.2,.36,1)}
+.check{width:30px;height:30px;flex:none;border-radius:50%;border:2px solid var(--border);background:var(--input);
+  display:grid;place-items:center;font-size:16px;color:#fff;padding:0}
+.check.done{background:linear-gradient(160deg,#4ade80,#16a34a);border-color:rgba(255,255,255,.5);box-shadow:0 8px 18px rgba(22,163,74,.45)}
+.list-item{display:flex;gap:12px;align-items:center;padding:13px 4px;border-top:1px solid var(--border-soft)}
+.list-item:first-of-type{border-top:0}
+.list-item .txt{flex:1;min-width:0;line-height:1.75;font-weight:600}
+.list-item .txt.done{text-decoration:line-through;color:var(--faint)}
+.mini{border:0;background:transparent;color:var(--faint);font-size:17px;padding:6px;border-radius:10px}
+.mini:hover{color:var(--red)}
+.spinner{width:46px;height:46px;margin:8px auto;border-radius:50%;border:5px solid rgba(127,160,255,.25);border-top-color:#38bdf8;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;inset-inline:0;bottom:calc(var(--nav-h) + 26px);z-index:90;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+.toast span{background:var(--glass-solid);border:1px solid var(--border);border-radius:999px;padding:12px 24px;font-weight:800;
+  box-shadow:var(--shadow);backdrop-filter:blur(18px);animation:rise .4s cubic-bezier(.34,1.6,.5,1) both;text-align:center}
+
+/* signup */
+.signup-wrap{max-width:640px;margin:0 auto;padding:26px 16px 60px}
+.signup-hero{text-align:center;margin-bottom:22px}
+.signup-hero .logo{width:88px;height:88px;border-radius:27px;font-size:44px;margin:0 auto 12px;animation:floaty 5.5s ease-in-out infinite}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-8px) rotate(1deg)}}
+.signup-hero h1{font-size:clamp(42px,11vw,64px);font-weight:900;margin:0;line-height:1.2;
+  background:linear-gradient(180deg,var(--text) 30%,#7db4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.opt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.opt{padding:16px 12px;border-radius:19px;border:1px solid var(--border);background:var(--input);font-weight:800;font-size:16px;text-align:center;line-height:1.6}
+.opt.on{color:#fff;background:linear-gradient(160deg,#38bdf8,#2563eb 55%,#7c3aed);border-color:rgba(255,255,255,.5);
+  box-shadow:0 14px 30px rgba(37,99,235,.45),inset 0 2px 2px rgba(255,255,255,.6)}
+
+/* subjects / lessons */
+.subject-card{text-align:start;width:100%;color:inherit;display:block}
+.subject-ico{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;font-size:27px;color:#fff;flex:none;
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 12px 24px rgba(2,6,23,.35)}
+.unit{margin-bottom:14px}
+.unit-head{width:100%;display:flex;gap:10px;align-items:center;background:transparent;border:0;color:inherit;text-align:start;padding:4px 0}
+.unit-head h3{flex:1;margin:0;font-size:18px}
+.lesson-row{display:flex;gap:11px;align-items:center;width:100%;text-align:start;color:inherit;
+  padding:13px 14px;border-radius:17px;border:1px solid var(--border-soft);background:var(--input);margin-top:9px;font-weight:700;line-height:1.7}
+.lesson-row .t{flex:1;min-width:0}
+.lesson-row.done-l .t{color:var(--faint)}
+.back-btn{border:1px solid var(--border);background:var(--input);border-radius:999px;padding:9px 19px;font-weight:800;margin-bottom:14px}
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:11px}
+.photo-grid figure{margin:0;position:relative}
+.photo-grid img{width:100%;height:104px;object-fit:cover;border-radius:16px;border:1px solid var(--border);display:block}
+.photo-grid .del{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(10,15,35,.75);color:#fff;font-size:14px}
+audio{width:100%;margin-top:8px}
+
+/* flashcards */
+.flash{min-height:190px;display:grid;place-items:center;text-align:center;cursor:pointer;perspective:900px}
+.flash .inner{transition:transform .55s cubic-bezier(.34,1.4,.5,1);transform-style:preserve-3d;position:relative;width:100%}
+.flash.flipped .inner{transform:rotateY(180deg)}
+.flash .face{backface-visibility:hidden;-webkit-backface-visibility:hidden;padding:10px}
+.flash .back{position:absolute;inset:0;transform:rotateY(180deg);display:grid;place-items:center}
+.flash .word{font-size:34px;font-weight:900}
+.flash .hint{color:var(--faint);font-size:13px;font-weight:700;margin-top:8px}
+
+/* exam */
+.exam-head{position:sticky;top:10px;z-index:20;border-radius:22px;padding:15px 18px;margin-bottom:16px;background:var(--glass-solid)}
+.qcard{border-radius:var(--radius);padding:20px}
+.qcard .qtext{font-size:18px;line-height:2.05;font-weight:700;margin:12px 0 4px;white-space:pre-wrap}
+.qcard .src{color:var(--faint);font-size:13px;font-weight:700;margin-top:9px;line-height:1.8}
+.options{display:grid;gap:10px;margin-top:15px}
+.option{display:flex;gap:11px;align-items:flex-start;text-align:start;width:100%;color:inherit;
+  padding:15px 16px;border-radius:18px;border:1px solid var(--border);background:var(--input);font-size:16px;font-weight:700;line-height:1.85}
+.option .letter{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:14px;
+  background:rgba(127,160,255,.18);border:1px solid var(--border)}
+.option.sel{border-color:#38bdf8;background:rgba(56,189,248,.16);box-shadow:inset 0 0 0 1px #38bdf8}
+.option.sel .letter{background:linear-gradient(160deg,#38bdf8,#2563eb);color:#fff}
+.option.correct{border-color:#22c55e;background:rgba(34,197,94,.16);box-shadow:inset 0 0 0 1px #22c55e}
+.option.wrong{border-color:#f87171;background:rgba(248,113,113,.15);box-shadow:inset 0 0 0 1px #f87171}
+.explain{margin-top:14px;padding:15px 17px;border-radius:17px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);line-height:1.95;font-weight:600;white-space:pre-wrap}
+.model-answer{margin-top:12px;padding:15px 17px;border-radius:17px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.4);line-height:1.95}
+.model-answer li{margin-bottom:6px}
+.score-hero{text-align:center;padding:30px 20px}
+.score-hero .big-score{font-size:56px;font-weight:900;line-height:1.2}
+.marks-input{width:84px;padding:9px 12px;border-radius:13px;border:1px solid var(--border);background:var(--input);text-align:center;font-weight:800}
+
+/* progress chart */
+.chart{display:flex;align-items:flex-end;gap:8px;height:140px;padding-top:12px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.chart .bar{width:100%;max-width:44px;border-radius:11px 11px 5px 5px;background:linear-gradient(180deg,#38bdf8,#7c3aed);min-height:5px;transition:height .6s ease}
+.chart .day{font-size:12px;color:var(--muted);font-weight:700}
+.chart .val{font-size:12px;font-weight:800}
+.timer-face{font-size:54px;font-weight:900;text-align:center;line-height:1.25;font-family:Inter,"Noto Sans Arabic",sans-serif}
+.energy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+
+/* ---------- tablet: slim sidebar + 2 columns ---------- */
+@media (min-width:768px){
+  .shell{display:grid;grid-template-columns:92px 1fr;min-height:100dvh}
+  .tabbar{display:none}
+  .sidebar{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 10px;
+    position:sticky;top:0;height:100dvh;background:var(--glass-solid);border-inline-end:1px solid var(--border);
+    backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+  .sidebar .logo{margin-bottom:14px}
+  .sidebar .brand-row{display:flex;justify-content:center;padding-bottom:8px}
+  .sidebar .brand-row .brand,.sidebar .brand-row .brand-sub{display:none}
+  .topbar{display:none}
+  .side-tab{width:72px;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12.5px;
+    padding:11px 4px;border-radius:19px;display:flex;flex-direction:column;align-items:center;gap:4px;
+    transition:transform .18s cubic-bezier(.34,1.8,.5,1),background .2s,color .2s}
+  .side-tab .ic{font-size:22px;line-height:1}
+  .side-tab:active{transform:scale(.92)}
+  .side-tab.on{color:var(--text);background:rgba(127,160,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px var(--border)}
+  .sidebar .spacer{flex:1}
+  .main{max-width:none;margin:0;padding:26px 30px 50px}
+  .grid-2{grid-template-columns:repeat(2,1fr)}
+  .subjects-grid{grid-template-columns:repeat(2,1fr)}
+  .options{grid-template-columns:repeat(2,1fr)}
+  .today-grid{grid-template-columns:repeat(2,1fr);align-items:start}
+  .toast{bottom:30px}
+}
+/* ---------- desktop: wide sidebar + multi-column ---------- */
+@media (min-width:1024px){
+  .shell{grid-template-columns:264px 1fr}
+  .sidebar{align-items:stretch;padding:26px 18px}
+  .sidebar .brand-row{display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:2px 8px 20px}
+  .sidebar .brand-row .brand,.sidebar .brand-row .brand-sub{display:block}
+  .sidebar .logo{margin:0}
+  .side-tab{width:auto;flex-direction:row;justify-content:flex-start;gap:13px;font-size:16.5px;padding:14px 17px;border-radius:18px}
+  .side-tab .ic{font-size:21px}
+  .main{padding:34px 44px 60px}
+  .main-inner{max-width:1240px;margin:0 auto}
+  .subjects-grid{grid-template-columns:repeat(3,1fr)}
+  .today-grid{grid-template-columns:repeat(3,1fr)}
+  .progress-grid{grid-template-columns:repeat(2,1fr);align-items:start}
+  .exam-list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;align-items:start}
+  .exam-list .qcard{height:100%}
+  .settings-grid{grid-template-columns:repeat(2,1fr);align-items:start}
+  .words-grid{grid-template-columns:repeat(2,1fr);align-items:start}
+  .signup-wrap{max-width:760px;padding-top:44px}
+}
+@media (min-width:1440px){
+  .subjects-grid{grid-template-columns:repeat(4,1fr)}
+  .main{padding-inline:60px}
+}
+@media (max-width:767px){
+  .sidebar .brand-row{display:none}
+  .energy-grid{grid-template-columns:repeat(3,1fr)}
+  .action-grid{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+<div id="app"></div>
+<div id="toast-zone"></div>
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function norm(s){return String(s??"").replace(/[ً-ٰٟ]/g,"").replace(/ـ/g,"")
+  .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+  .replace(/\s+/g," ").trim().toLowerCase()}
+const SUP={"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹",".":"·","x":"ˣ","n":"ⁿ"};
+function fmt(s){
+  let t=esc(s);
+  t=t.replace(/\^\{?(-?[\d.xn]+)\}?/g,(m,e)=>[...e].map(c=>SUP[c]||c).join(""));
+  t=t.replace(/(\d(?:\.\d+)?)\s+(A|V|W|Hz|kHz|MHz|J|kJ|N|m|cm|mm|km|kg|g|s|ms|min|h|C|F|H|T|Pa|kPa|eV|mol|L|mL|Ω|ohm|°C|%)\b/g,"$1$2");
+  t=t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻])\s+([A-Za-zΩ°%])/g,"$1$2");
+  t=t.replace(/(\d)\s*×\s*10/g,"$1×10");
+  return t;
+}
+function todayKey(d=new Date()){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}
+function addDays(key,n){const d=new Date(key+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function egyptNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:"Africa/Cairo"}))}
+function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><span>'+esc(msg)+"</span></div>";
+  clearTimeout(toast._t);toast._t=setTimeout(()=>z.innerHTML="",3200)}
+
+/* ================= state ================= */
+const LS_KEY="mozakrty-web-v1";
+const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],
+  sessions:[],seeded:false,settings:{theme:"dark",gemini:"",groq:""}};
+let S=loadState();
+function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
+  const p=JSON.parse(raw);return {...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}}}
+  catch(e){return structuredClone(DEFAULTS)}}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}}
+function applyTheme(){document.documentElement.dataset.theme=S.settings.theme==="light"?"light":"dark";
+  document.querySelector('meta[name="theme-color"]').content=S.settings.theme==="light"?"#eef3ff":"#060b1c"}
+function seedStarterTasks(){if(S.seeded)return;S.seeded=true;const t=todayKey();
+  S.tasks.push({id:uid(),text:"راجع درس قديم من المتراكم",done:false,date:t,kind:"review"},
+    {id:uid(),text:"ذاكر درس جديد من منهجك",done:false,date:t,kind:"lesson"},
+    {id:uid(),text:"احفظ ٥ كلمات إنجليزي جديدة",done:false,date:t,kind:"words"});save()}
+
+/* ================= profile / signup data ================= */
+const TRACKS={
+  medicine:{label:"الطب وعلوم الحياة",specs:{physics:"الفيزياء",math:"الرياضيات"}},
+  engineering:{label:"الهندسة وعلوم الحاسب",specs:{chemistry:"الكيمياء", "programming-ai":"البرمجة والذكاء الاصطناعي"}},
+  business:{label:"الأعمال",specs:{accounting:"المحاسبة","business-admin":"إدارة الأعمال"}},
+  arts:{label:"الآداب والفنون",specs:{psychology:"علم النفس","french-2":"الفرنساوي (لغة تانية)","german-2":"الألماني (لغة تانية)",
+    "italian-2":"الإيطالي (لغة تانية)","spanish-2":"الإسباني (لغة تانية)","chinese-2":"الصيني (لغة تانية)","english-2":"الإنجليزي (لغة تانية)"}}
+};
+function profileKey(p){
+  if(p.grade===1)return "1";
+  if(p.grade===2)return p.system==="baccalaureate"?"2-baccalaureate":(p.section==="arts"?"2-arts":"2-science");
+  return p.section==="math"?"3-math":p.section==="arts"?"3-arts":"3-science";
+}
+function profileLabel(p){
+  const g={1:"أولى ثانوي",2:"تانية ثانوي",3:"تالتة ثانوي"}[p.grade];
+  if(p.grade===3)return g+" — "+({science:"علمي علوم",math:"علمي رياضة",arts:"أدبي"}[p.section]||"");
+  if(p.system==="baccalaureate"){
+    let s=g+" — بكالوريا";
+    if(p.grade===2&&p.track)s+=" — "+TRACKS[p.track].label;
+    return s;
+  }
+  return g+" — ثانوية عامة"+(p.grade===2?" — "+(p.section==="arts"?"أدبي":"علمي"):"");
+}
+
+/* ================= data loading (lazy) ================= */
+const cache={curriculum:{},banks:{},index:null,indexTried:false};
+async function fetchJSON(path){const r=await fetch(path,{cache:"no-cache"});
+  if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function loadCurriculum(key){
+  if(cache.curriculum[key])return cache.curriculum[key];
+  const data=await fetchJSON("data/curriculum-"+key+".json");
+  cache.curriculum[key]=data;return data;
+}
+async function loadIndex(){
+  if(cache.indexTried)return cache.index;cache.indexTried=true;
+  try{cache.index=await fetchJSON("data/index.json")}catch(e){cache.index=null}
+  return cache.index;
+}
+function indexCount(subjectId,kind){
+  const ix=cache.index;if(!ix||!S.profile)return null;
+  try{
+    const prof=(ix.profiles&&ix.profiles[S.profile.key])||ix[S.profile.key]||null;
+    if(!prof)return null;
+    const subs=prof.subjects||prof;
+    if(Array.isArray(subs)&&subs.length&&typeof subs[0]==="string")
+      return subs.includes(subjectId)?null:0;
+    const entry=Array.isArray(subs)?subs.find(x=>x.id===subjectId):subs[subjectId];
+    if(!entry)return null;
+    const v=entry[kind]??entry[kind+"Count"]??(entry.counts&&entry.counts[kind]);
+    return typeof v==="number"?v:null;
+  }catch(e){return null}
+}
+async function loadBank(subjectId,kind){
+  const k=S.profile.key+"-"+kind;
+  if(!cache.banks[k])cache.banks[k]=await fetchJSON("data/bank-"+S.profile.key+"-"+kind+".json");
+  const subj=cache.banks[k].subjects&&cache.banks[k].subjects[subjectId];
+  return subj||{lessons:[]};
+}
+function filterSubjects(subjects){
+  const p=S.profile;if(!p)return subjects||[];
+  return (subjects||[]).filter(s=>{
+    if(!s.role)return true;
+    if(s.role==="core"||s.role==="extra")return true;
+    if(p.key==="2-baccalaureate"&&s.id===p.spec)return true;
+    if(p.system!=="baccalaureate")return true;
+    return false;
+  });
+}
+let CURR=null; /* current profile subjects (filtered) */
+async function ensureCurriculum(){
+  if(CURR&&CURR._key===S.profile.key)return CURR;
+  const data=await loadCurriculum(S.profile.key);
+  CURR={subjects:filterSubjects(data.subjects),_key:S.profile.key};
+  return CURR;
+}
+function subjectById(id){return CURR?CURR.subjects.find(s=>s.id===id):null}
+function lessonKey(subjectId,unitName,lessonTitle){return S.profile.key+"|"+subjectId+"|"+norm(unitName)+"|"+norm(lessonTitle)}
+function matchBankLesson(bank,lessonTitle,unitName){
+  if(!bank||!Array.isArray(bank.lessons))return null;
+  const lt=norm(lessonTitle),un=norm(unitName);
+  const exact=bank.lessons.filter(l=>norm(l.lesson)===lt);
+  if(exact.length)return exact.find(l=>norm(l.chapter)===un)||exact[0];
+  const partial=bank.lessons.filter(l=>{const n=norm(l.lesson);return n&&(lt.includes(n)||n.includes(lt))});
+  if(partial.length)return partial.find(l=>norm(l.chapter)===un)||partial[0];
+  return null;
+}
+function qCategory(q){
+  const cat=String(q.cat||q.category||"").toLowerCase(),src=String(q.source||"");
+  if(/archive|أرشيف|ارشيف/.test(cat)||/أرشيف|ارشيف/.test(src))return "archive";
+  if(/ministry|verified|official|وزار|حقيقي/.test(cat))return "ministry";
+  if(/training|تدريب/.test(cat))return "training";
+  if(q.verified===true)return "ministry";
+  if(/وزار|استرشاد|امتحان الثانوية|امتحان.*(20\d\d|٢٠)/.test(src)&&!/تدريب/.test(src))return "ministry";
+  return "training";
+}
+function badgeHTML(q){
+  const c=qCategory(q);
+  if(c==="ministry")return '<span class="badge ministry">🏛️ سؤال حقيقي من الوزارة</span>';
+  if(c==="archive")return '<span class="badge archive">🗂️ من أرشيف الامتحانات</span>';
+  return '<span class="badge training">✏️ سؤال تدريبي</span>';
+}
+const SUBJECT_STYLE={arabic:["📖","linear-gradient(145deg,#f59e0b,#d97706)"],english:["🔤","linear-gradient(145deg,#38bdf8,#2563eb)"],
+  "english-1":["🔤","linear-gradient(145deg,#38bdf8,#2563eb)"],"english-2":["🔤","linear-gradient(145deg,#38bdf8,#2563eb)"],
+  physics:["⚛️","linear-gradient(145deg,#d946ef,#7c3aed)"],chemistry:["🧪","linear-gradient(145deg,#34d399,#059669)"],
+  biology:["🧬","linear-gradient(145deg,#4ade80,#16a34a)"],geology:["🌍","linear-gradient(145deg,#a78bfa,#6d28d9)"],
+  math:["📐","linear-gradient(145deg,#60a5fa,#1d4ed8)"],history:["🏺","linear-gradient(145deg,#fbbf24,#b45309)"],
+  geography:["🗺️","linear-gradient(145deg,#2dd4bf,#0f766e)"],philosophy:["💭","linear-gradient(145deg,#c084fc,#7e22ce)"],
+  psychology:["🧠","linear-gradient(145deg,#f9a8d4,#db2777)"],statistics:["📊","linear-gradient(145deg,#67e8f9,#0891b2)"],
+  "programming-ai":["💻","linear-gradient(145deg,#818cf8,#4338ca)"],accounting:["🧾","linear-gradient(145deg,#fcd34d,#d97706)"],
+  "business-admin":["💼","linear-gradient(145deg,#93c5fd,#2563eb)"],"financial-culture":["💰","linear-gradient(145deg,#6ee7b7,#047857)"],
+  integrated_science:["🧪","linear-gradient(145deg,#34d399,#059669)"],philosophy_logic:["💭","linear-gradient(145deg,#c084fc,#7e22ce)"],
+  programming_ai:["💻","linear-gradient(145deg,#818cf8,#4338ca)"],french_2nd:["🌐","linear-gradient(145deg,#60a5fa,#1d4ed8)"],
+  german_2nd:["🌐","linear-gradient(145deg,#fbbf24,#b45309)"],"french-2":["🌐","linear-gradient(145deg,#60a5fa,#1d4ed8)"],
+  "german-2":["🌐","linear-gradient(145deg,#fbbf24,#b45309)"],"italian-2":["🌐","linear-gradient(145deg,#4ade80,#16a34a)"],
+  "spanish-2":["🌐","linear-gradient(145deg,#f87171,#dc2626)"],"chinese-2":["🌐","linear-gradient(145deg,#fb7185,#be123c)"]};
+function subjectStyle(s){return SUBJECT_STYLE[s.id]||["📚","linear-gradient(145deg,#38bdf8,#7c3aed)"]}
+
+/* ================= IndexedDB (recordings + photos, on-device) ================= */
+const idb={
+  db:null,
+  open(){return new Promise((res,rej)=>{
+    if(!window.indexedDB)return rej(new Error("no-idb"));
+    if(idb.db)return res(idb.db);
+    const r=indexedDB.open("mozakrty-web-media",1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore("rec",{keyPath:"id"});r.result.createObjectStore("photo",{keyPath:"id"})};
+    r.onsuccess=()=>{idb.db=r.result;res(idb.db)};
+    r.onerror=()=>rej(r.error);
+  })},
+  async put(store,rec){const db=await idb.open();return new Promise((res,rej)=>{
+    const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(rec);
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})},
+  async all(store,lessonKey){const db=await idb.open();return new Promise((res,rej)=>{
+    const rq=db.transaction(store).objectStore(store).getAll();
+    rq.onsuccess=()=>res(rq.result.filter(x=>x.lessonKey===lessonKey).sort((a,b)=>a.date-b.date));
+    rq.onerror=()=>rej(rq.error)})},
+  async del(store,id){const db=await idb.open();return new Promise((res,rej)=>{
+    const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(id);
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
+};
+
+/* ================= navigation shell ================= */
+const TABS=[["today","النهارده","🏠"],["lessons","الدروس","📚"],["backlog","المتراكم","📌"],
+  ["words","كلمات","🔤"],["progress","تقدمي","📈"],["settings","الإعدادات","⚙️"]];
+let route={tab:"today",view:null}; /* view: {type:'subject'|'lesson'|'exam'|'essay'|'mistakeExam', ...} */
+function go(tab,view=null){route={tab,view};render();window.scrollTo({top:0,behavior:"smooth"})}
+function shellHTML(inner){
+  const side=TABS.map(([k,label,ic])=>'<button class="side-tab press '+(route.tab===k?"on":"")+'" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("");
+  const bottom=TABS.map(([k,label,ic])=>'<button class="tab '+(route.tab===k?"on":"")+'" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("");
+  return '<div class="shell"><aside class="sidebar">'
+    +'<div class="brand-row"><div class="logo">📖</div><div><div class="brand">مذاكرتي</div><div class="brand-sub">'+esc(S.profile?profileLabel(S.profile):"")+"</div></div></div>"
+    +'<div class="logo" aria-hidden="true" style="display:none"></div>'+side
+    +'<div class="spacer"></div><button class="icon-btn press" id="theme-btn" title="الوضع الليلي / النهاري">'+(S.settings.theme==="light"?"🌙":"☀️")+"</button></aside>"
+    +'<main class="main"><div class="main-inner">'
+    +'<div class="topbar"><div class="logo">📖</div><div><div class="brand">مذاكرتي</div><div class="brand-sub">'+esc(S.profile?profileLabel(S.profile):"")+'</div></div><div class="spacer"></div>'
+    +'<button class="icon-btn press" id="theme-btn-m" title="الوضع الليلي / النهاري">'+(S.settings.theme==="light"?"🌙":"☀️")+"</button></div>"
+    +inner
+    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
+    +"</div></main>"
+    +'<nav class="tabbar" aria-label="التنقل">'+bottom+"</nav></div>";
+}
+function bindShell(){
+  $$("[data-nav]").forEach(b=>b.onclick=()=>go(b.dataset.nav));
+  const toggle=()=>{S.settings.theme=S.settings.theme==="light"?"dark":"light";save();applyTheme();render()};
+  const a=$("#theme-btn"),b=$("#theme-btn-m");if(a)a.onclick=toggle;if(b)b.onclick=toggle;
+}
+function loadingHTML(msg){return '<div class="card glass empty rise"><div class="spinner"></div>'+esc(msg||"بنحمّل منهجك…")+"</div>"}
+function errorHTML(msg,retryId){return '<div class="card glass empty rise"><span class="big">📡</span>'+esc(msg)
+  +'<br><span class="small">اتأكد إن النت شغال وحاول تاني.</span><br><br><button class="btn press" id="'+retryId+'">حاول تاني</button></div>'}
+async function render(){
+  applyTheme();
+  if(!S.profile){renderSignup();return}
+  seedStarterTasks();
+  const app=$("#app");
+  if(route.view&&route.view.type==="exam")return renderExam();
+  if(route.view&&route.view.type==="essay")return renderEssay();
+  if(route.view&&route.view.type==="mistakeExam")return renderMistakeExam();
+  app.innerHTML=shellHTML('<div id="view">'+loadingHTML()+'</div>');bindShell();
+  const view=$("#view");
+  try{
+    if(route.tab==="today")await viewToday(view);
+    else if(route.tab==="lessons")await viewLessons(view);
+    else if(route.tab==="backlog")await viewBacklog(view);
+    else if(route.tab==="words")viewWords(view);
+    else if(route.tab==="progress")await viewProgress(view);
+    else if(route.tab==="settings")viewSettings(view);
+  }catch(e){
+    view.innerHTML=errorHTML("معرفناش نحمّل البيانات دلوقتي.","retry-btn");
+    const r=$("#retry-btn");if(r)r.onclick=()=>{CURR=null;render()};
+  }
+}
+
+/* ================= signup ================= */
+let signupDraft=null;
+function renderSignup(changing=false){
+  if(!signupDraft){
+    const p=S.profile;
+    signupDraft=p?{name:p.name,grade:p.grade,system:p.system,track:p.track,spec:p.spec,section:p.section}
+                 :{name:"",grade:null,system:null,track:null,spec:null,section:null};
+  }
+  const d=signupDraft;
+  const opt=(group,val,label)=>'<button type="button" class="opt press '+(d[group]===val?"on":"")+'" data-opt="'+group+'" data-val="'+val+'">'+label+"</button>";
+  let h='<div class="signup-wrap"><div class="signup-hero rise"><div class="logo">📖</div><h1>مذاكرتي</h1>'
+    +'<p class="lede" style="margin:0">سجّل بسنتك وشعبتك، وهتلاقي منهجك انت كامل بامتحاناته.</p></div>'
+    +'<div class="card glass stack rise rise2">'
+    +'<div class="field" style="margin:0"><label for="su-name">اسمك</label>'
+    +'<input class="input" id="su-name" placeholder="اكتب اسمك" value="'+esc(d.name)+'" autocomplete="name"></div>'
+    +'<div class="field" style="margin:0"><label>انت في سنة كام؟</label><div class="opt-grid">'
+    +opt("grade",1,"أولى ثانوي")+opt("grade",2,"تانية ثانوي")+opt("grade",3,"تالتة ثانوي")+"</div></div>";
+  if(d.grade===1||d.grade===2){
+    h+='<div class="field" style="margin:0"><label>نظامك إيه؟</label><div class="opt-grid">'
+      +opt("system","baccalaureate","بكالوريا")+opt("system","general","ثانوية عامة")+"</div></div>";
+  }
+  if(d.grade===2&&d.system==="baccalaureate"){
+    h+='<div class="field" style="margin:0"><label>مسارك إيه؟</label><div class="opt-grid">'
+      +Object.entries(TRACKS).map(([k,v])=>opt("track",k,v.label)).join("")+"</div></div>";
+    if(d.track){
+      h+='<div class="field" style="margin:0"><label>المادة التخصصية</label><div class="opt-grid">'
+        +Object.entries(TRACKS[d.track].specs).map(([k,v])=>opt("spec",k,v)).join("")+"</div></div>";
+    }
+  }
+  if(d.grade===2&&d.system==="general"){
+    h+='<div class="field" style="margin:0"><label>شعبتك</label><div class="opt-grid">'
+      +opt("section","science","علمي")+opt("section","arts","أدبي")+"</div></div>";
+  }
+  if(d.grade===3){
+    h+='<div class="field" style="margin:0"><label>شعبتك</label><div class="opt-grid">'
+      +opt("section","science","علمي علوم")+opt("section","math","علمي رياضة")+opt("section","arts","أدبي")+"</div></div>";
+  }
+  const valid=d.name.trim()&&d.grade&&
+    (d.grade===3?!!d.section:
+     d.grade===1?!!d.system:
+     d.system==="baccalaureate"?(!!d.track&&!!d.spec):d.system==="general"?!!d.section:false);
+  h+='<button class="btn block press" id="su-go" '+(valid?"":"disabled")+">"+(changing?"احفظ وارجع":"ابدأ المذاكرة 🚀")+"</button>"
+    +(changing?'<button class="btn ghost block press" id="su-cancel">إلغاء</button>':"")
+    +'<p class="small faint" style="text-align:center;margin:0">بياناتك بتتخزن على جهازك بس، ومفيش حساب ولا كلمة سر.</p>'
+    +"</div>"
+    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
+  $("#app").innerHTML=h;
+  $("#su-name").oninput=e=>{d.name=e.target.value;
+    const g=$("#su-go");if(g)g.disabled=!(d.name.trim()&&validWithoutName(d))};
+  $$("[data-opt]").forEach(b=>b.onclick=()=>{
+    const g=b.dataset.opt;let v=b.dataset.val;if(g==="grade")v=+v;
+    d[g]=v;
+    if(g==="grade"){d.system=null;d.track=null;d.spec=null;d.section=null}
+    if(g==="system"){d.track=null;d.spec=null;d.section=null}
+    if(g==="track")d.spec=null;
+    renderSignup(changing);
+    const n=$("#su-name");if(n&&document.activeElement!==n){/* keep focus calm */}
+  });
+  const goBtn=$("#su-go");
+  if(goBtn)goBtn.onclick=()=>{
+    const p={name:d.name.trim(),grade:d.grade,system:d.grade===3?"general":d.system,
+      track:d.track||null,spec:d.spec||null,section:d.section||null};
+    p.key=profileKey(p);
+    const changedProfile=!S.profile||S.profile.key!==p.key;
+    S.profile=p;save();signupDraft=null;
+    if(changedProfile)CURR=null;
+    toast("أهلاً بيك يا "+p.name+" 👋");
+    go("today");
+  };
+  const cancel=$("#su-cancel");if(cancel)cancel.onclick=()=>{signupDraft=null;go("settings")};
+}
+function validWithoutName(d){
+  return d.grade&&(d.grade===3?!!d.section:d.grade===1?!!d.system:
+    d.system==="baccalaureate"?(!!d.track&&!!d.spec):d.system==="general"?!!d.section:false);
+}
+
+/* ================= today ================= */
+let energy={level:"mid",minutes:25,plan:null};
+let lawIdx=0,lawFlipped=false;
+let timer={left:25*60,total:25*60,running:false,int:null};
+async function viewToday(view){
+  const now=egyptNow(),h=now.getHours();
+  const greet=h<5?"لسه صاحي؟ 🌙":h<12?"صباح الخير ☀️":h<17?"نهارك سعيد 🌤️":"مساء الخير 🌙";
+  const dateStr=new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date());
+  const t=todayKey();
+  const todays=S.tasks.filter(x=>x.date===t||(!x.done&&x.date<t));
+  let curr=null;try{curr=await ensureCurriculum()}catch(e){/* today still works offline-ish */}
+  const nextLesson=nextUpLesson(curr);
+  const taskRows=todays.length?todays.map(x=>
+    '<div class="list-item"><button class="check press '+(x.done?"done":"")+'" data-task="'+x.id+'" aria-label="خلصت">'+(x.done?"✓":"")+'</button>'
+    +'<div class="txt '+(x.done?"done":"")+'">'+esc(x.text)+(x.date<t&&!x.done?' <span class="badge archive">من يوم فات</span>':"")+'</div>'
+    +'<button class="mini" data-deltask="'+x.id+'" aria-label="امسح">🗑️</button></div>').join("")
+    :'<div class="empty"><span class="big">🎉</span>مفيش مهام النهاردة — ضيف مهمة وابدأ.</div>';
+  const law=S.laws.length?S.laws[lawIdx%S.laws.length]:null;
+  view.innerHTML=
+    '<h1 class="page rise">'+greet+" يا "+esc(S.profile.name.split(" ")[0])+"</h1>"
+    +'<p class="lede rise">'+esc(dateStr)+" • "+esc(profileLabel(S.profile))+"</p>"
+    +'<div class="grid today-grid">'
+    /* tasks */
+    +'<section class="card glass rise"><h2>✅ مهام النهاردة</h2>'+taskRows
+    +'<form id="task-form" class="row" style="margin-top:14px"><input class="input grow" id="task-input" placeholder="ضيف مهمة جديدة…">'
+    +'<button class="btn sm press" type="submit">ضيف</button></form></section>'
+    /* energy */
+    +'<section class="card glass rise rise2"><h2>🔋 على قد طاقتي</h2>'
+    +'<p class="muted small" style="margin-top:0">قولنا طاقتك ووقتك، ونركّب لك جلسة على قدك من المتراكم وأخطائك وكلماتك وقوانينك.</p>'
+    +'<div class="energy-grid">'
+    +[["high","💪 فايق"],["mid","😐 نص نص"],["low","😴 تعبان"]].map(([k,l])=>
+      '<button class="opt press '+(energy.level===k?"on":"")+'" data-energy="'+k+'">'+l+"</button>").join("")
+    +'</div><div class="chips" style="margin-top:12px">'
+    +[15,25,45,60].map(m=>'<button class="chip press '+(energy.minutes===m?"on":"")+'" data-mins="'+m+'"><span class="num">'+m+"</span> دقيقة</button>").join("")
+    +'</div><button class="btn block press" id="energy-go" style="margin-top:14px">ركّب جلستي</button>'
+    +'<div id="energy-plan">'+(energy.plan?energyPlanHTML():"")+"</div></section>"
+    /* before lesson */
+    +'<section class="card glass rise rise3"><h2>🎒 قبل الدرس</h2>'
+    +(nextLesson
+      ?'<p style="line-height:1.95;margin:0 0 6px">اللي جاي عليك: <b>'+esc(nextLesson.lesson)+'</b> <span class="muted">('+esc(nextLesson.subjectName)+")</span></p>"
+       +'<ul class="muted" style="line-height:2;margin:6px 0 14px;padding-inline-start:20px">'
+       +"<li>بص على عناوين الدرس بسرعة قبل ما تبدأ</li><li>جهّز أسئلتك من المرة اللي فاتت</li><li>بعد الدرس حل امتحانه على طول وهو لسه سخن</li></ul>"
+       +'<button class="btn sm press" id="before-go">افتح الدرس</button>'
+      :'<div class="empty"><span class="big">🏁</span>خلّصت كل دروس منهجك؟ عاش! راجع أخطائك من «تقدمي».</div>')
+    +"</section>"
+    /* laws */
+    +'<section class="card glass rise"><h2>⚡ قوانين على السريع</h2>'
+    +(law
+      ?'<div class="flash" id="law-flash" style="min-height:130px"><div class="inner'+(lawFlipped?"":"")+'" style="'+(lawFlipped?"transform:rotateY(180deg)":"")+'">'
+       +'<div class="face"><div class="word" style="font-size:24px">'+esc(law.title)+'</div><div class="hint">دوس عشان تشوف القانون</div></div>'
+       +'<div class="face back"><div style="font-size:20px;font-weight:800;line-height:1.9">'+fmt(law.text)+'</div></div></div></div>'
+       +'<div class="row" style="justify-content:center"><button class="chip press" id="law-next">اللي بعده ⏭️</button>'
+       +'<button class="chip press" id="law-del">امسح القانون ده</button></div>'
+      :'<div class="empty"><span class="big">⚡</span>لسه ما ضفتش قوانين. ضيف قانون بتحتاجه كتير وراجعه في ثواني.</div>')
+    +'<form id="law-form" class="stack" style="margin-top:14px;gap:9px">'
+    +'<input class="input" id="law-title" placeholder="اسم القانون (مثال: قانون أوم)">'
+    +'<input class="input" id="law-text" placeholder="القانون نفسه (مثال: V = I × R)">'
+    +'<button class="btn ghost sm press" type="submit">ضيف قانون</button></form></section>'
+    /* focus timer */
+    +'<section class="card glass rise rise2"><h2>⏱️ مؤقت تركيز</h2>'
+    +'<div class="timer-face" id="timer-face">'+timerText()+'</div>'
+    +'<div class="chips" style="justify-content:center;margin:10px 0 14px">'
+    +[15,25,45,60].map(m=>'<button class="chip press" data-timer="'+m+'"><span class="num">'+m+"</span> د</button>").join("")+"</div>"
+    +'<div class="row" style="justify-content:center"><button class="btn press" id="timer-toggle">'+(timer.running?"⏸️ وقّف":"▶️ ابدأ")+'</button>'
+    +'<button class="btn ghost press" id="timer-reset">↺ من الأول</button></div>'
+    +'<p class="small faint" style="text-align:center">لما المؤقت يخلص، وقتك بيتحسب في تقدمك.</p></section>'
+    +"</div>";
+  /* bind */
+  $$("[data-task]").forEach(b=>b.onclick=()=>{const x=S.tasks.find(t=>t.id===b.dataset.task);
+    if(x){x.done=!x.done;save();render()}});
+  $$("[data-deltask]").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(t=>t.id!==b.dataset.deltask);save();render()});
+  $("#task-form").onsubmit=e=>{e.preventDefault();const v=$("#task-input").value.trim();if(!v)return;
+    S.tasks.push({id:uid(),text:v,done:false,date:t,kind:"custom"});save();render()};
+  $$("[data-energy]").forEach(b=>b.onclick=()=>{energy.level=b.dataset.energy;energy.plan=null;render()});
+  $$("[data-mins]").forEach(b=>b.onclick=()=>{energy.minutes=+b.dataset.mins;energy.plan=null;render()});
+  $("#energy-go").onclick=()=>{energy.plan=composeSession();render()};
+  bindEnergyPlan();
+  const bg=$("#before-go");if(bg&&nextLesson)bg.onclick=()=>go("lessons",{type:"lesson",subjectId:nextLesson.subjectId,unit:nextLesson.unit,lesson:nextLesson.lesson});
+  const lf=$("#law-flash");if(lf)lf.onclick=()=>{lawFlipped=!lawFlipped;render()};
+  const ln=$("#law-next");if(ln)ln.onclick=()=>{lawIdx++;lawFlipped=false;render()};
+  const ld=$("#law-del");if(ld&&law)ld.onclick=()=>{S.laws=S.laws.filter(x=>x.id!==law.id);lawIdx=0;lawFlipped=false;save();render()};
+  $("#law-form").onsubmit=e=>{e.preventDefault();
+    const title=$("#law-title").value.trim(),text=$("#law-text").value.trim();
+    if(!title||!text){toast("اكتب اسم القانون والقانون نفسه");return}
+    S.laws.push({id:uid(),title,text});lawIdx=S.laws.length-1;lawFlipped=false;save();render()};
+  $$("[data-timer]").forEach(b=>b.onclick=()=>{stopTimer();timer.total=timer.left=+b.dataset.timer*60;render()});
+  $("#timer-toggle").onclick=()=>timer.running?pauseTimer():startTimer();
+  $("#timer-reset").onclick=()=>{stopTimer();timer.left=timer.total;render()};
+}
+function nextUpLesson(curr){
+  const open=S.backlog.find(b=>!b.done);
+  if(open)return{lesson:open.lesson,subjectId:open.subjectId,subjectName:open.subjectName,unit:open.unit||""};
+  if(!curr)return null;
+  for(const s of curr.subjects)for(const u of s.units||[])for(const l of u.lessons||[]){
+    if(!S.done.includes(lessonKey(s.id,u.name,l.t)))
+      return{lesson:l.t,subjectId:s.id,subjectName:s.name,unit:u.name};
+  }
+  return null;
+}
+function composeSession(){
+  const {level,minutes}=energy;
+  const items=[];
+  const openBacklog=[...S.backlog.filter(b=>!b.done)]
+    .sort((a,b)=>({high:0,mid:1,low:2}[a.priority]??1)-({high:0,mid:1,low:2}[b.priority]??1));
+  const unknown=S.words.filter(w=>!w.known);
+  if(level==="high"){
+    openBacklog.slice(0,2).forEach(b=>items.push({icon:"📌",text:"خلّص من المتراكم: "+b.lesson+" ("+b.subjectName+") وحل امتحانه",mins:Math.round(minutes*.35)}));
+    if(S.mistakes.length)items.push({icon:"❌",text:"راجع "+Math.min(10,S.mistakes.length)+" من أخطائك وحل امتحان من أخطائك",mins:Math.round(minutes*.25)});
+    if(unknown.length)items.push({icon:"🔤",text:"احفظ "+Math.min(15,unknown.length)+" كلمة جديدة",mins:Math.round(minutes*.2)});
+    if(S.laws.length)items.push({icon:"⚡",text:"راجع كل قوانينك على السريع ("+S.laws.length+")",mins:Math.max(3,Math.round(minutes*.1))});
+    if(!items.length)items.push({icon:"📚",text:"افتح درس جديد من «الدروس» وحل امتحان اختيارات ٢٠ سؤال",mins:minutes});
+  }else if(level==="mid"){
+    if(openBacklog.length)items.push({icon:"📌",text:"اشتغل على: "+openBacklog[0].lesson+" ("+openBacklog[0].subjectName+")",mins:Math.round(minutes*.5)});
+    if(S.mistakes.length)items.push({icon:"❌",text:"بص على "+Math.min(5,S.mistakes.length)+" أخطاء وافهم غلطت ليه",mins:Math.round(minutes*.25)});
+    if(unknown.length)items.push({icon:"🔤",text:"راجع "+Math.min(8,unknown.length)+" كلمات",mins:Math.round(minutes*.2)});
+    if(S.laws.length)items.push({icon:"⚡",text:"قانونين على السريع قبل ما تقفل",mins:Math.max(2,Math.round(minutes*.1))});
+    if(!items.length)items.push({icon:"📚",text:"درس واحد جديد + امتحان ١٠ أسئلة، وبس كده النهاردة",mins:minutes});
+  }else{
+    if(unknown.length)items.push({icon:"🔤",text:"٥ كلمات بس، على مهلك",mins:Math.round(minutes*.4)});
+    else if(S.laws.length)items.push({icon:"⚡",text:"راجع قانون واحد على السريع",mins:Math.max(2,Math.round(minutes*.3))});
+    if(S.mistakes.length)items.push({icon:"❌",text:"اقرا خطأ واحد وتصحيحه، من غير حل",mins:Math.round(minutes*.3)});
+    if(openBacklog.length)items.push({icon:"📌",text:"بص بصة سريعة على عناوين: "+openBacklog[0].lesson,mins:Math.round(minutes*.3)});
+    if(!items.length)items.push({icon:"🌙",text:"يوم خفيف: راجع مهامك وارتاح، بكرة نكمل",mins:minutes});
+  }
+  return{level,minutes,items,done:items.map(()=>false)};
+}
+function energyPlanHTML(){
+  const p=energy.plan;
+  return '<div style="margin-top:16px"><h3>جلستك ('+p.minutes+' دقيقة)</h3>'
+    +p.items.map((it,i)=>'<div class="list-item"><button class="check press '+(p.done[i]?"done":"")+'" data-plan="'+i+'">'+(p.done[i]?"✓":"")+'</button>'
+      +'<div class="txt '+(p.done[i]?"done":"")+'">'+it.icon+" "+esc(it.text)+'</div><span class="badge num">'+it.mins+" د</span></div>").join("")
+    +'<button class="btn green block press" id="energy-done" style="margin-top:12px">خلصت الجلسة 🎉</button></div>';
+}
+function bindEnergyPlan(){
+  $$("[data-plan]").forEach(b=>b.onclick=()=>{const i=+b.dataset.plan;energy.plan.done[i]=!energy.plan.done[i];render()});
+  const d=$("#energy-done");
+  if(d)d.onclick=()=>{logSession(energy.plan.minutes);energy.plan=null;toast("عاش يا بطل! اتسجلت جلستك في تقدمك 🎉");render()};
+}
+function logSession(minutes){S.sessions.push({date:todayKey(),minutes});save()}
+function timerText(){const m=Math.floor(timer.left/60),s=timer.left%60;
+  return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
+function startTimer(){
+  if(timer.left<=0)timer.left=timer.total;
+  timer.running=true;
+  timer.int=setInterval(()=>{
+    timer.left--;
+    const f=$("#timer-face");if(f)f.textContent=timerText();
+    if(timer.left<=0){stopTimer();logSession(Math.round(timer.total/60));
+      toast("خلص وقت التركيز! خد بريك 🎉");if(route.tab==="today"&&!route.view)render()}
+  },1000);
+  render();
+}
+function pauseTimer(){stopTimer();render()}
+function stopTimer(){timer.running=false;if(timer.int)clearInterval(timer.int);timer.int=null}
+
+/* ================= lessons ================= */
+let lessonSearch="";
+function subjectProgress(s){
+  let total=0,done=0;
+  for(const u of s.units||[])for(const l of u.lessons||[]){total++;
+    if(S.done.includes(lessonKey(s.id,u.name,l.t)))done++}
+  return{total,done,pct:total?Math.round(done/total*100):0};
+}
+async function viewLessons(view){
+  const curr=await ensureCurriculum();await loadIndex();
+  if(route.view&&route.view.type==="subject")return viewSubject(view,route.view.subjectId);
+  if(route.view&&route.view.type==="lesson")return viewLesson(view,route.view);
+  const q=norm(lessonSearch);
+  let results="";
+  if(q){
+    const hits=[];
+    for(const s of curr.subjects)for(const u of s.units||[])for(const l of u.lessons||[])
+      if(norm(l.t).includes(q)||norm(s.name).includes(q))hits.push({s,u,l});
+    results='<section class="card glass rise" style="margin-bottom:16px"><h2>نتائج البحث ('+hits.length+")</h2>"
+      +(hits.length?hits.slice(0,60).map(({s,u,l})=>
+        '<button class="lesson-row press" data-open-lesson data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'" data-lesson="'+esc(l.t)+'">'
+        +'<span class="t">'+esc(l.t)+' <span class="faint small">— '+esc(s.name)+"</span></span><span>‹</span></button>").join("")
+        :'<div class="empty">مفيش درس بالاسم ده في منهجك.</div>')+"</section>";
+  }
+  view.innerHTML='<h1 class="page rise">📚 الدروس</h1>'
+    +'<p class="lede rise">منهجك كامل حسب سنتك وشعبتك — افتح المادة واختار الدرس وحل امتحانه.</p>'
+    +'<div class="field rise"><input class="input" id="lesson-search" placeholder="🔍 دوّر على درس…" value="'+esc(lessonSearch)+'"></div>'
+    +results
+    +'<div class="grid subjects-grid">'
+    +curr.subjects.map((s,i)=>{const p=subjectProgress(s);const[ic,bg]=subjectStyle(s);
+      return '<button class="card glass subject-card press rise" style="animation-delay:'+(i*0.04)+'s" data-open-subject="'+esc(s.id)+'">'
+      +'<div class="row"><div class="subject-ico" style="background:'+bg+'">'+ic+'</div>'
+      +'<div class="grow"><h3 style="margin:0;font-size:20px">'+esc(s.name)+'</h3>'
+      +'<div class="muted small">'+(s.units||[]).length+' وحدة • '+p.total+' درس</div></div>'
+      +'<span class="badge num">'+p.pct+'%</span></div>'
+      +'<div class="progress" style="margin-top:14px"><i style="width:'+p.pct+'%"></i></div>'
+      +'<div class="faint small" style="margin-top:7px">خلصت '+p.done+" من "+p.total+" درس</div></button>"}).join("")
+    +"</div>";
+  const search=$("#lesson-search");
+  search.oninput=e=>{lessonSearch=e.target.value;
+    clearTimeout(search._t);search._t=setTimeout(()=>{render().then(()=>{const n=$("#lesson-search");
+      if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}})},350)};
+  $$("[data-open-subject]").forEach(b=>b.onclick=()=>go("lessons",{type:"subject",subjectId:b.dataset.openSubject}));
+  bindLessonRows();
+}
+function bindLessonRows(){
+  $$("[data-open-lesson]").forEach(b=>b.onclick=()=>go("lessons",
+    {type:"lesson",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:b.dataset.lesson}));
+}
+function viewSubject(view,subjectId){
+  const s=subjectById(subjectId);
+  if(!s){view.innerHTML=errorHTML("المادة دي مش موجودة في منهجك.","back-lessons");
+    $("#back-lessons").textContent="ارجع للدروس";$("#back-lessons").onclick=()=>go("lessons");return}
+  const p=subjectProgress(s);const[ic,bg]=subjectStyle(s);
+  view.innerHTML='<button class="back-btn press" id="back">→ كل المواد</button>'
+    +'<div class="row rise" style="margin-bottom:6px"><div class="subject-ico" style="background:'+bg+'">'+ic+'</div>'
+    +'<div class="grow"><h1 class="page" style="margin:0">'+esc(s.name)+'</h1>'
+    +'<div class="muted">'+p.done+" من "+p.total+' درس • <span class="num">'+p.pct+"</span>%</div></div></div>"
+    +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
+    +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
+      +(u.term?'<span class="badge">'+esc(u.term)+"</span>":"")+"</div>"
+      +(u.lessons||[]).map(l=>{const done=S.done.includes(lessonKey(s.id,u.name,l.t));
+        return '<button class="lesson-row press '+(done?"done-l":"")+'" data-open-lesson data-sid="'+esc(s.id)
+        +'" data-unit="'+esc(u.name)+'" data-lesson="'+esc(l.t)+'">'
+        +'<span>'+(done?"✅":"📄")+'</span><span class="t">'+esc(l.t)+"</span><span>‹</span></button>"}).join("")
+      +"</section>").join("");
+  $("#back").onclick=()=>go("lessons");
+  bindLessonRows();
+}
+let mediaRecorder=null,recChunks=[],recording=false;
+async function viewLesson(view,v){
+  const s=subjectById(v.subjectId);
+  if(!s){go("lessons");return}
+  const unit=(s.units||[]).find(u=>u.name===v.unit)||(s.units||[])[0];
+  const lesson=unit?(unit.lessons||[]).find(l=>l.t===v.lesson):null;
+  const lk=lessonKey(s.id,v.unit,v.lesson);
+  const done=S.done.includes(lk);
+  const isArabic=s.id==="arabic"||/^arabic/.test(s.id);
+  const mcqCount=lesson&&typeof lesson.m==="number"?lesson.m:indexCount(s.id,"mcq");
+  const essayCount=lesson&&typeof lesson.e==="number"?lesson.e:indexCount(s.id,"essay");
+  const mcqSoon=isArabic||mcqCount===0,essaySoon=isArabic||essayCount===0;
+  view.innerHTML='<button class="back-btn press" id="back">→ '+esc(s.name)+"</button>"
+    +'<p class="faint small rise" style="margin:0">'+esc(v.unit)+"</p>"
+    +'<h1 class="page rise">'+esc(v.lesson)+"</h1>"
+    +'<p class="lede rise">'+esc(s.name)+(done?" • ✅ خلصته قبل كده":"")+"</p>"
+    +'<div class="grid grid-2" style="align-items:start">'
+    +'<section class="card glass rise"><h2>📝 امتحان الدرس</h2>'
+    +'<div class="action-grid">'
+    +(mcqSoon?'<button class="btn ghost press" disabled>امتحان اختيارات — قريباً</button>'
+             :'<button class="btn press" id="exam-mcq">امتحان اختيارات</button>')
+    +(essaySoon?'<button class="btn ghost press" disabled>✍️ امتحان مقالي — قريباً</button>'
+               :'<button class="btn violet press" id="exam-essay">✍️ امتحان مقالي</button>')
+    +"</div>"
+    +(isArabic?'<p class="small muted">امتحانات العربي لسه بتتجهز — قريباً إن شاء الله.</p>':"")
+    +'<div class="action-grid" style="margin-top:11px">'
+    +'<button class="btn '+(done?"ghost":"green")+' press" id="toggle-done">'+(done?"↩️ رجّعه مش منجز":"✅ علّم كمنجز")+"</button>"
+    +'<button class="btn ghost press" id="add-backlog">📌 ضيف للمتراكم</button></div></section>'
+    /* record */
+    +'<section class="card glass rise rise2"><h2>🎙️ اشرح بصوتك</h2>'
+    +'<p class="muted small" style="margin-top:0">اشرح الدرس بصوتك كأنك بتدرّسه لصاحبك — أحسن طريقة تثبّت المعلومة. التسجيلات بتتخزن على جهازك بس.</p>'
+    +'<div id="rec-zone"><div class="spinner"></div></div></section>'
+    /* photos */
+    +'<section class="card glass rise rise3"><h2>📷 صور الدرس</h2>'
+    +'<p class="muted small" style="margin-top:0">صوّر صفحات الدرس أو ملخصك واحفظها هنا. الصور على جهازك بس ومش بتطلع في النسخة الاحتياطية.</p>'
+    +'<div id="photo-zone"><div class="spinner"></div></div></section>'
+    +"</div>";
+  $("#back").onclick=()=>go("lessons",{type:"subject",subjectId:s.id});
+  const em=$("#exam-mcq");if(em)em.onclick=()=>go("lessons",{type:"exam",subjectId:s.id,unit:v.unit,lesson:v.lesson});
+  const ee=$("#exam-essay");if(ee)ee.onclick=()=>go("lessons",{type:"essay",subjectId:s.id,unit:v.unit,lesson:v.lesson});
+  $("#toggle-done").onclick=()=>{
+    if(done)S.done=S.done.filter(x=>x!==lk);else{S.done.push(lk);toast("عاش! اتعلّم كمنجز ✅")}
+    save();render()};
+  $("#add-backlog").onclick=()=>{
+    if(S.backlog.some(b=>!b.done&&b.subjectId===s.id&&norm(b.lesson)===norm(v.lesson))){
+      toast("الدرس ده أصلاً في المتراكم 📌");return}
+    S.backlog.push({id:uid(),subjectId:s.id,subjectName:s.name,lesson:v.lesson,unit:v.unit,priority:"mid",done:false,created:todayKey()});
+    save();toast("اتضاف للمتراكم 📌")};
+  renderRecordings(lk);
+  renderPhotos(lk);
+}
+async function renderRecordings(lk){
+  const zone=$("#rec-zone");if(!zone)return;
+  const supported=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+  let recs=[];
+  try{recs=await idb.all("rec",lk)}catch(e){
+    zone.innerHTML='<p class="muted">المتصفح ده مش بيدعم تخزين التسجيلات على الجهاز. جرّب كروم أو سفاري حديث، أو استخدم تطبيق الأندرويد.</p>';return}
+  if(!supported&&!recs.length){
+    zone.innerHTML='<p class="muted">المتصفح ده مش بيدعم التسجيل الصوتي. جرّب كروم أو سفاري حديث، أو استخدم تطبيق الأندرويد.</p>';return}
+  zone.innerHTML=(supported
+    ?'<button class="btn '+(recording?"danger":"")+' press" id="rec-btn">'+(recording?"⏹️ وقّف التسجيل":"🔴 ابدأ التسجيل")+"</button>"
+    :'<p class="muted small">التسجيل مش مدعوم في المتصفح ده، بس تسجيلاتك القديمة تحت.</p>')
+    +(recs.length?recs.map(r=>'<div class="list-item"><div class="txt">🎙️ '+new Date(r.date).toLocaleString("ar-EG")
+      +'<audio controls src="'+URL.createObjectURL(r.blob)+'"></audio></div>'
+      +'<button class="mini" data-delrec="'+r.id+'" aria-label="امسح">🗑️</button></div>').join("")
+      :'<p class="faint small">لسه مفيش تسجيلات للدرس ده.</p>');
+  const btn=$("#rec-btn");
+  if(btn)btn.onclick=async()=>{
+    if(recording){mediaRecorder.stop();return}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      recChunks=[];mediaRecorder=new MediaRecorder(stream);
+      mediaRecorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+      mediaRecorder.onstop=async()=>{
+        recording=false;stream.getTracks().forEach(t=>t.stop());
+        const blob=new Blob(recChunks,{type:mediaRecorder.mimeType||"audio/webm"});
+        try{await idb.put("rec",{id:uid(),lessonKey:lk,blob,date:Date.now()});toast("اتحفظ التسجيل 🎙️")}
+        catch(e){toast("معرفناش نحفظ التسجيل على الجهاز")}
+        renderRecordings(lk);
+      };
+      mediaRecorder.start();recording=true;renderRecordings(lk);
+    }catch(e){toast("محتاجين إذن الميكروفون عشان نسجل 🎙️")}
+  };
+  $$("[data-delrec]").forEach(b=>b.onclick=async()=>{await idb.del("rec",b.dataset.delrec);renderRecordings(lk)});
+}
+async function renderPhotos(lk){
+  const zone=$("#photo-zone");if(!zone)return;
+  let photos=[];
+  try{photos=await idb.all("photo",lk)}catch(e){
+    zone.innerHTML='<p class="muted">المتصفح ده مش بيدعم تخزين الصور على الجهاز. جرّب كروم أو سفاري حديث، أو استخدم تطبيق الأندرويد.</p>';return}
+  zone.innerHTML='<label class="btn ghost press" style="cursor:pointer">📷 ضيف صورة / صوّر'
+    +'<input type="file" id="photo-input" accept="image/*" capture="environment" multiple hidden></label>'
+    +(photos.length?'<div class="photo-grid" style="margin-top:14px">'
+      +photos.map(p=>'<figure><img alt="صورة من الدرس" src="'+URL.createObjectURL(p.blob)+'">'
+        +'<button class="del" data-delphoto="'+p.id+'" aria-label="امسح الصورة">✕</button></figure>').join("")+"</div>"
+      :'<p class="faint small">لسه مفيش صور للدرس ده.</p>');
+  $("#photo-input").onchange=async e=>{
+    for(const f of e.target.files){
+      try{await idb.put("photo",{id:uid(),lessonKey:lk,blob:f,name:f.name,date:Date.now()})}
+      catch(err){toast("معرفناش نحفظ صورة — مساحة الجهاز؟")}
+    }
+    toast("اتحفظت الصور 📷");renderPhotos(lk);
+  };
+  $$("[data-delphoto]").forEach(b=>b.onclick=async()=>{await idb.del("photo",b.dataset.delphoto);renderPhotos(lk)});
+}
+
+/* ================= backlog ================= */
+let backlogFilter="all",backlogEditId=null;
+async function viewBacklog(view){
+  const curr=await ensureCurriculum();
+  const open=S.backlog.filter(b=>!b.done);
+  const shown=backlogFilter==="all"?open:open.filter(b=>b.subjectId===backlogFilter);
+  const editing=backlogEditId?S.backlog.find(b=>b.id===backlogEditId):null;
+  const prio={high:'<span class="badge" style="background:rgba(248,113,113,.16);border-color:rgba(248,113,113,.5);color:#fca5a5">🔥 مهم</span>',
+    mid:'<span class="badge archive">متوسط</span>',low:'<span class="badge training">على مهلك</span>'};
+  view.innerHTML='<h1 class="page rise">📌 المتراكم</h1>'
+    +'<p class="lede rise">اللي فاتك محفوظ هنا — خلّصه درس درس، وكل درس تخلصه هنعملك مراجعات بعده.</p>'
+    +'<div class="grid grid-2" style="align-items:start">'
+    +'<section class="card glass rise"><h2>'+(editing?"✏️ عدّل الدرس":"➕ ضيف درس للمتراكم")+"</h2>"
+    +'<form id="backlog-form" class="stack" style="gap:11px">'
+    +'<select class="input" id="bl-subject">'+curr.subjects.map(s=>
+      '<option value="'+esc(s.id)+'"'+(editing&&editing.subjectId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select>"
+    +'<input class="input" id="bl-lesson" placeholder="اسم الدرس" value="'+esc(editing?editing.lesson:"")+'">'
+    +'<select class="input" id="bl-priority">'
+    +[["high","🔥 مهم — لازم يخلص الأول"],["mid","متوسط"],["low","على مهلك"]].map(([k,l])=>
+      '<option value="'+k+'"'+(editing&&editing.priority===k?" selected":"")+">"+l+"</option>").join("")+"</select>"
+    +'<button class="btn press" type="submit">'+(editing?"احفظ التعديل":"ضيف للمتراكم")+"</button>"
+    +(editing?'<button class="btn ghost press" type="button" id="bl-cancel">إلغاء</button>':"")
+    +"</form></section>"
+    +'<section class="card glass rise rise2"><h2>لسه عليك ('+open.length+")</h2>"
+    +'<div class="chips" style="margin-bottom:8px"><button class="chip press '+(backlogFilter==="all"?"on":"")+'" data-blfilter="all">الكل</button>'
+    +curr.subjects.filter(s=>open.some(b=>b.subjectId===s.id)).map(s=>
+      '<button class="chip press '+(backlogFilter===s.id?"on":"")+'" data-blfilter="'+esc(s.id)+'">'+esc(s.name)+"</button>").join("")
+    +"</div>"
+    +(shown.length?shown.map(b=>'<div class="list-item"><button class="check press" data-bldone="'+b.id+'" aria-label="خلصته"></button>'
+      +'<div class="txt">'+esc(b.lesson)+'<div class="faint small">'+esc(b.subjectName)+" • "+prio[b.priority||"mid"]+"</div></div>"
+      +'<button class="mini" data-bledit="'+b.id+'" aria-label="عدّل">✏️</button>'
+      +'<button class="mini" data-bldel="'+b.id+'" aria-label="امسح">🗑️</button></div>').join("")
+      :'<div class="empty"><span class="big">🎉</span>مفيش متراكم هنا — نضيف!</div>')
+    +"</section></div>";
+  $("#backlog-form").onsubmit=e=>{e.preventDefault();
+    const sid=$("#bl-subject").value,lesson=$("#bl-lesson").value.trim(),priority=$("#bl-priority").value;
+    if(!lesson){toast("اكتب اسم الدرس");return}
+    const subj=subjectById(sid);
+    if(editing){Object.assign(editing,{subjectId:sid,subjectName:subj?subj.name:sid,lesson,priority});backlogEditId=null;toast("اتعدّل ✏️")}
+    else{S.backlog.push({id:uid(),subjectId:sid,subjectName:subj?subj.name:sid,lesson,unit:"",priority,done:false,created:todayKey()});toast("اتضاف للمتراكم 📌")}
+    save();render()};
+  const cancel=$("#bl-cancel");if(cancel)cancel.onclick=()=>{backlogEditId=null;render()};
+  $$("[data-blfilter]").forEach(b=>b.onclick=()=>{backlogFilter=b.dataset.blfilter;render()});
+  $$("[data-bldone]").forEach(b=>b.onclick=()=>{
+    const item=S.backlog.find(x=>x.id===b.dataset.bldone);if(!item)return;
+    item.done=true;const t=todayKey();
+    [1,3,7].forEach(n=>S.tasks.push({id:uid(),text:"راجع: "+item.lesson+" ("+item.subjectName+")",
+      done:false,date:addDays(t,n),kind:"review"}));
+    save();toast("عاش! عملنالك مراجعات بعد يوم و٣ و٧ أيام 🔁");render()});
+  $$("[data-bledit]").forEach(b=>b.onclick=()=>{backlogEditId=b.dataset.bledit;render()});
+  $$("[data-bldel]").forEach(b=>b.onclick=()=>{S.backlog=S.backlog.filter(x=>x.id!==b.dataset.bldel);save();render()});
+}
+
+/* ================= words ================= */
+let wordIdx=0,wordFlipped=false,wordFilter="all";
+function viewWords(view){
+  const pool=wordFilter==="unknown"?S.words.filter(w=>!w.known)
+            :wordFilter==="known"?S.words.filter(w=>w.known):S.words;
+  const knownToday=S.words.filter(w=>w.knownDate===todayKey()).length;
+  const cur=pool.length?pool[wordIdx%pool.length]:null;
+  view.innerHTML='<h1 class="page rise">🔤 كلمات</h1>'
+    +'<p class="lede rise">كلماتك الإنجليزي في كروت — اقلب الكارت، وقول عارفها ولا لسه. هدف النهاردة: <b>٥ كلمات</b> (خلصت <span class="num">'+knownToday+"</span>).</p>"
+    +'<div class="grid words-grid">'
+    +'<section class="card glass rise"><div class="chips" style="margin-bottom:14px">'
+    +[["all","الكل ("+S.words.length+")"],["unknown","لسه بحفظها"],["known","عارفها ✅"]].map(([k,l])=>
+      '<button class="chip press '+(wordFilter===k?"on":"")+'" data-wfilter="'+k+'">'+l+"</button>").join("")+"</div>"
+    +(cur
+      ?'<div class="flash" id="word-flash"><div class="inner" style="'+(wordFlipped?"transform:rotateY(180deg)":"")+'">'
+       +'<div class="face"><div class="word" dir="ltr">'+esc(cur.w)+'</div><div class="hint">دوس عشان تشوف المعنى</div></div>'
+       +'<div class="face back"><div><div class="word" style="font-size:27px">'+esc(cur.m)+'</div>'
+       +'<div class="hint" dir="ltr">'+esc(cur.w)+"</div></div></div></div></div>"
+       +'<div class="row" style="justify-content:center;margin-top:8px">'
+       +'<button class="btn green sm press" id="word-known">✅ عارفها</button>'
+       +'<button class="btn ghost sm press" id="word-unknown">لسه بحفظها</button>'
+       +'<button class="chip press" id="word-next">اللي بعدها ⏭️</button></div>'
+      :'<div class="empty"><span class="big">🔤</span>'+(S.words.length?"مفيش كلمات في القايمة دي.":"لسه ما ضفتش كلمات — ضيف أول كلمة من تحت.")+"</div>")
+    +"</section>"
+    +'<section class="card glass rise rise2"><h2>➕ ضيف كلمة</h2>'
+    +'<form id="word-form" class="stack" style="gap:11px">'
+    +'<input class="input" id="word-w" dir="ltr" placeholder="Word" style="text-align:left">'
+    +'<input class="input" id="word-m" placeholder="معناها بالعربي">'
+    +'<button class="btn press" type="submit">ضيف الكلمة</button></form>'
+    +(S.words.length?'<h3 style="margin-top:20px">كلماتك ('+S.words.length+")</h3>"
+      +S.words.map(w=>'<div class="list-item"><div class="txt"><span dir="ltr"><b>'+esc(w.w)+"</b></span> — "+esc(w.m)
+        +(w.known?' <span class="badge" style="color:#4ade80;border-color:rgba(34,197,94,.5)">عارفها</span>':"")+"</div>"
+        +'<button class="mini" data-delword="'+w.id+'" aria-label="امسح">🗑️</button></div>').join(""):"")
+    +"</section></div>";
+  $$("[data-wfilter]").forEach(b=>b.onclick=()=>{wordFilter=b.dataset.wfilter;wordIdx=0;wordFlipped=false;render()});
+  const flash=$("#word-flash");if(flash)flash.onclick=()=>{wordFlipped=!wordFlipped;render()};
+  const next=$("#word-next");if(next)next.onclick=()=>{wordIdx++;wordFlipped=false;render()};
+  const known=$("#word-known");if(known&&cur)known.onclick=()=>{
+    cur.known=true;cur.knownDate=todayKey();wordIdx++;wordFlipped=false;save();
+    if(knownToday+1>=5)toast("خلصت هدف النهاردة: ٥ كلمات 🎉");render()};
+  const unk=$("#word-unknown");if(unk&&cur)unk.onclick=()=>{cur.known=false;wordIdx++;wordFlipped=false;save();render()};
+  $("#word-form").onsubmit=e=>{e.preventDefault();
+    const w=$("#word-w").value.trim(),m=$("#word-m").value.trim();
+    if(!w||!m){toast("اكتب الكلمة ومعناها");return}
+    S.words.push({id:uid(),w,m,known:false});save();toast("اتضافت 🔤");render()};
+  $$("[data-delword]").forEach(b=>b.onclick=()=>{S.words=S.words.filter(w=>w.id!==b.dataset.delword);save();render()});
+}
+
+/* ================= progress ================= */
+async function viewProgress(view){
+  const curr=await ensureCurriculum();
+  let total=0,done=0;
+  const perSubject=curr.subjects.map(s=>{const p=subjectProgress(s);total+=p.total;done+=p.done;return{s,p}});
+  const pct=total?Math.round(done/total*100):0;
+  const days=[...Array(7)].map((_,i)=>addDays(todayKey(),i-6));
+  const mins=days.map(d=>S.sessions.filter(x=>x.date===d).reduce((a,x)=>a+(x.minutes||0),0));
+  const maxMin=Math.max(10,...mins);
+  const dayName=d=>new Intl.DateTimeFormat("ar-EG",{weekday:"short"}).format(new Date(d+"T12:00:00"));
+  const mcqMistakes=S.mistakes.filter(m=>Array.isArray(m.options)&&m.options.length);
+  view.innerHTML='<h1 class="page rise">📈 تقدمي</h1>'
+    +'<p class="lede rise">شوف وصلت لفين في منهجك، ودرجاتك، وأخطائك اللي هتتعلم منها.</p>'
+    +'<div class="grid progress-grid">'
+    +'<section class="card glass rise"><h2>🎯 منهجك كله</h2>'
+    +'<div class="row"><div class="big-score num" style="font-size:44px;font-weight:900">'+pct+'%</div>'
+    +'<div class="muted">خلصت '+done+" من "+total+" درس</div></div>"
+    +'<div class="progress" style="margin:12px 0 18px"><i style="width:'+pct+'%"></i></div>'
+    +perSubject.map(({s,p})=>'<div style="margin-bottom:13px"><div class="row"><b class="grow">'+esc(s.name)
+      +'</b><span class="badge num">'+p.pct+'%</span></div><div class="progress" style="margin-top:6px"><i style="width:'+p.pct+'%"></i></div>'
+      +'<div class="faint small">'+p.done+" / "+p.total+" درس</div></div>").join("")
+    +"</section>"
+    +'<section class="card glass rise rise2"><h2>🗓️ آخر ٧ أيام</h2>'
+    +'<div class="chart">'+days.map((d,i)=>'<div class="col"><span class="val num">'+(mins[i]||"")+'</span>'
+      +'<div class="bar" style="height:'+Math.round(mins[i]/maxMin*82)+'%"></div>'
+      +'<span class="day">'+esc(dayName(d))+"</span></div>").join("")+"</div>"
+    +'<p class="small faint" style="text-align:center">دقايق المذاكرة من جلسات «على قد طاقتي» ومؤقت التركيز.</p>'
+    +'<h2 style="margin-top:20px">🏆 درجاتي</h2>'
+    +(S.scores.length?[...S.scores].reverse().slice(0,15).map(sc=>
+      '<div class="list-item"><div class="txt">'+esc(sc.title)+'<div class="faint small">'+esc(sc.date)+"</div></div>"
+      +'<span class="badge num" style="font-size:15px">'+sc.score+" / "+sc.total+"</span></div>").join("")
+      :'<div class="empty">لسه مفيش درجات — حل أول امتحان من «الدروس».</div>')
+    +"</section>"
+    +'<section class="card glass rise rise3" style="grid-column:1/-1"><h2>❌ أخطائي ('+S.mistakes.length+")</h2>"
+    +(S.mistakes.length
+      ?'<button class="btn press" id="mistake-exam" '+(mcqMistakes.length?"":"disabled")+">امتحان من أخطائك ("+mcqMistakes.length+" سؤال اختيارات)</button>"
+       +[...S.mistakes].reverse().map(m=>'<div class="list-item"><div class="txt">'
+         +'<div style="line-height:1.9">'+fmt(m.q)+"</div>"
+         +'<div class="faint small">'+esc(m.subjectName||"")+(m.lesson?" • "+esc(m.lesson):"")
+         +(m.correctText?" • الصح: "+esc(m.correctText):"")+"</div>"
+         +(m.explanation?'<div class="muted small" style="line-height:1.85">'+fmt(m.explanation)+"</div>":"")
+         +'</div><button class="mini" data-delmistake="'+m.id+'" aria-label="امسح">🗑️</button></div>').join("")
+      :'<div class="empty"><span class="big">🌟</span>مفيش أخطاء متسجلة — أي سؤال تغلط فيه هييجي هنا عشان تراجعه.</div>')
+    +"</section></div>";
+  const me=$("#mistake-exam");if(me)me.onclick=()=>go("progress",{type:"mistakeExam"});
+  $$("[data-delmistake]").forEach(b=>b.onclick=()=>{S.mistakes=S.mistakes.filter(m=>m.id!==b.dataset.delmistake);save();render()});
+}
+
+/* ================= settings ================= */
+function viewSettings(view){
+  view.innerHTML='<h1 class="page rise">⚙️ الإعدادات</h1>'
+    +'<p class="lede rise">كل حاجة هنا بتتخزن على جهازك بس.</p>'
+    +'<div class="grid settings-grid">'
+    +'<section class="card glass rise"><h2>👤 حسابي</h2>'
+    +'<p class="muted" style="line-height:1.95"><b style="color:var(--text)">'+esc(S.profile.name)+"</b><br>"+esc(profileLabel(S.profile))+"</p>"
+    +'<button class="btn ghost press" id="change-profile">غيّر السنة / الشعبة</button>'
+    +'<h2 style="margin-top:24px">🎨 الشكل</h2>'
+    +'<div class="chips"><button class="chip press '+(S.settings.theme!=="light"?"on":"")+'" data-theme-set="dark">🌙 ليلي</button>'
+    +'<button class="chip press '+(S.settings.theme==="light"?"on":"")+'" data-theme-set="light">☀️ نهاري</button></div>'
+    +'<p class="small faint" style="line-height:1.9;margin-top:16px">ملحوظة: الإشعارات وودجت الشاشة الرئيسية موجودين في تطبيق الأندرويد بس، مش في نسخة المتصفح.</p></section>'
+    +'<section class="card glass rise rise2"><h2>🤖 تصحيح المقالي بالذكاء الاصطناعي</h2>'
+    +'<p class="muted small" style="line-height:1.95;margin-top:0">حط مفتاحك المجاني انت — بيتحفظ على جهازك بس ومش بيتبعت لأي حد غير خدمة الذكاء الاصطناعي وقت التصحيح. من غير مفتاح، التصحيح بالكلمات المفتاحية شغال عادي.</p>'
+    +'<div class="field"><label for="key-gemini">مفتاح Gemini (الأساسي)</label>'
+    +'<input class="input" id="key-gemini" type="password" dir="ltr" placeholder="AIza…" value="'+esc(S.settings.gemini)+'" autocomplete="off"></div>'
+    +'<div class="field"><label for="key-groq">مفتاح Groq (الاحتياطي)</label>'
+    +'<input class="input" id="key-groq" type="password" dir="ltr" placeholder="gsk_…" value="'+esc(S.settings.groq)+'" autocomplete="off"></div>'
+    +'<button class="btn press" id="keys-save">احفظ المفاتيح</button></section>'
+    +'<section class="card glass rise"><h2>💾 نسخة احتياطية</h2>'
+    +'<p class="muted small" style="line-height:1.95;margin-top:0">انسخ النص ده واحفظه عندك، أو نزّله ملف. مفاتيح الذكاء الاصطناعي والتسجيلات والصور مش بتطلع في النسخة.</p>'
+    +'<textarea class="input" id="backup-text" dir="ltr" style="text-align:left;font-size:12px" placeholder="نص النسخة الاحتياطية هيظهر هنا…"></textarea>'
+    +'<div class="row" style="margin-top:12px"><button class="btn sm press" id="backup-export">اعمل نسخة</button>'
+    +'<button class="btn ghost sm press" id="backup-download">نزّلها ملف</button>'
+    +'<button class="btn ghost sm press" id="backup-import">استورد من النص</button></div></section>'
+    +'<section class="card glass rise rise2"><h2>💬 الدعم الفني</h2>'
+    +'<p class="muted" style="line-height:1.95">عندك مشكلة أو اقتراح؟ كلّمنا على واتساب.</p>'
+    +'<a class="btn green press" href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">الدعم الفني: <span dir="ltr">@Ziadel7assan</span></a>'
+    +'<h2 style="margin-top:26px">🗑️ تصفير البيانات</h2>'
+    +'<p class="muted small" style="line-height:1.95">يمسح كل حاجة: مهامك ومتراكمك وكلماتك ودرجاتك وأخطائك، وتبدأ من الأول.</p>'
+    +'<button class="btn danger press" id="reset-data">امسح كل بياناتي</button></section>'
+    +"</div>";
+  $("#change-profile").onclick=()=>{signupDraft=null;renderSignup(true)};
+  $$("[data-theme-set]").forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.themeSet;save();applyTheme();render()});
+  $("#keys-save").onclick=()=>{S.settings.gemini=$("#key-gemini").value.trim();
+    S.settings.groq=$("#key-groq").value.trim();save();toast("اتحفظت المفاتيح على جهازك 🔑")};
+  $("#backup-export").onclick=()=>{$("#backup-text").value=exportBackup();toast("النسخة جاهزة — انسخها واحفظها 💾")};
+  $("#backup-download").onclick=()=>{
+    const blob=new Blob([exportBackup()],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="mozakrty-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+  $("#backup-import").onclick=()=>{
+    const txt=$("#backup-text").value.trim();
+    if(!txt){toast("الصق نص النسخة الاحتياطية الأول");return}
+    if(!confirm("الاستيراد هيستبدل بياناتك الحالية. متأكد؟"))return;
+    try{importBackup(txt);toast("اتستوردت النسخة بنجاح ✅");CURR=null;go("today")}
+    catch(e){toast("النص ده مش نسخة احتياطية سليمة ❌")}};
+  $("#reset-data").onclick=()=>{
+    if(!confirm("متأكد؟ كل بياناتك هتتمسح ومش هترجع."))return;
+    if(!confirm("آخر تأكيد: نمسح كل حاجة ونبدأ من الصفر؟"))return;
+    localStorage.removeItem(LS_KEY);S=structuredClone(DEFAULTS);CURR=null;signupDraft=null;
+    toast("اتمسح كل حاجة — بداية جديدة 🌱");render()};
+}
+function exportBackup(){
+  const copy=structuredClone(S);copy.settings={theme:S.settings.theme,gemini:"",groq:""};
+  return JSON.stringify({app:"mozakrty-web",version:1,exportedAt:new Date().toISOString(),data:copy});
+}
+function importBackup(txt){
+  const parsed=JSON.parse(txt);
+  const data=parsed&&parsed.data?parsed.data:parsed;
+  if(!data||typeof data!=="object"||!("profile" in data))throw new Error("bad backup");
+  const keepKeys={gemini:S.settings.gemini,groq:S.settings.groq};
+  S={...structuredClone(DEFAULTS),...data,settings:{...DEFAULTS.settings,...(data.settings||{}),...keepKeys}};
+  save();applyTheme();
+}
+
+/* ================= exams: shared ================= */
+function seenKey(subjectId,lesson,kind){return S.profile.key+"|"+subjectId+"|"+norm(lesson)+"|"+kind}
+function orderPool(questions,subjectId,lesson,kind,count){
+  const seen=new Set(S.seen[seenKey(subjectId,lesson,kind)]||[]);
+  const rank=q=>qCategory(q)==="ministry"?0:qCategory(q)==="archive"?1:2;
+  const unseen=questions.filter(q=>!seen.has(String(q.id)));
+  const seenQs=questions.filter(q=>seen.has(String(q.id)));
+  const sortGroup=arr=>[0,1,2].flatMap(r=>shuffle(arr.filter(q=>rank(q)===r)));
+  return [...sortGroup(unseen),...sortGroup(seenQs)].slice(0,count);
+}
+function markSeen(subjectId,lesson,kind,questions){
+  const k=seenKey(subjectId,lesson,kind);
+  const set=new Set(S.seen[k]||[]);
+  questions.forEach(q=>set.add(String(q.id)));
+  /* pool exhausted: reset so the next exam renews from scratch */
+  S.seen[k]=[...set];
+}
+function addMistake(m){
+  const key=norm(m.q)+"|"+(m.subjectId||"");
+  if(S.mistakes.some(x=>norm(x.q)+"|"+(x.subjectId||"")===key))return;
+  S.mistakes.push({id:uid(),date:todayKey(),...m});
+}
+function examShell(inner){
+  return '<div class="shell"><aside class="sidebar">'
+    +'<div class="brand-row"><div class="logo">📖</div><div><div class="brand">مذاكرتي</div><div class="brand-sub">امتحان</div></div></div>'
+    +TABS.map(([k,label,ic])=>'<button class="side-tab press" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")
+    +'</aside><main class="main"><div class="main-inner">'+inner
+    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
+    +'</div></main><nav class="tabbar" aria-label="التنقل">'
+    +TABS.map(([k,label,ic])=>'<button class="tab" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")
+    +"</nav></div>";
+}
+async function loadLessonQuestions(subjectId,unit,lesson,kind){
+  const bank=await loadBank(subjectId,kind);
+  const entry=matchBankLesson(bank,lesson,unit);
+  return entry&&Array.isArray(entry.questions)?entry.questions:[];
+}
+
+/* ================= MCQ exam ================= */
+let examState=null;
+async function renderExam(){
+  const v=route.view;const app=$("#app");
+  if(!examState||examState.key!==v.subjectId+"|"+v.lesson+"|mcq"){
+    examState={key:v.subjectId+"|"+v.lesson+"|mcq",phase:"loading",count:10,pool:null,questions:[],answers:{},startedAt:null};
+    app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة الدرس…"));bindShell();
+    try{
+      await ensureCurriculum();
+      examState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"mcq");
+      examState.phase=examState.pool.length?"setup":"empty";
+    }catch(e){examState.phase="error"}
+    if(route.view===v)renderExam();
+    return;
+  }
+  const s=subjectById(v.subjectId);
+  const head='<button class="back-btn press" id="exam-back">→ ارجع للدرس</button>'
+    +'<p class="faint small" style="margin:0">'+esc(s?s.name:"")+" • "+esc(v.unit)+"</p>"
+    +'<h1 class="page">امتحان اختيارات</h1><p class="lede">'+esc(v.lesson)+"</p>";
+  if(examState.phase==="loading"){app.innerHTML=examShell(head+loadingHTML());bindShell();bindExamBack(v);return}
+  if(examState.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل أسئلة الدرس.","exam-retry"));bindShell();bindExamBack(v);
+    $("#exam-retry").onclick=()=>{examState=null;renderExam()};return}
+  if(examState.phase==="empty"){app.innerHTML=examShell(head
+    +'<div class="card glass empty rise"><span class="big">🕐</span>أسئلة الدرس ده لسه بتتجهز — قريباً إن شاء الله.</div>');
+    bindShell();bindExamBack(v);return}
+  if(examState.phase==="setup"){
+    const pool=examState.pool;
+    const seenCount=(S.seen[seenKey(v.subjectId,v.lesson,"mcq")]||[]).length;
+    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>كام سؤال؟</h2>'
+      +'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+pool.length+'</b> سؤال، وانت شفت منهم '+Math.min(seenCount,pool.length)
+      +'. كل مرة بنبدأ بالأسئلة اللي ما شفتهاش، وأسئلة الوزارة الأول.</p>'
+      +'<div class="chips">'+[5,10,20].map(n=>'<button class="chip press '+(examState.count===n?"on":"")+'" data-count="'+n+'">'
+        +Math.min(n,pool.length)+" سؤال</button>").join("")+"</div>"
+      +'<button class="btn block press" id="exam-start" style="margin-top:18px">ابدأ الامتحان 🚀</button></section>');
+    bindShell();bindExamBack(v);
+    $$("[data-count]").forEach(b=>b.onclick=()=>{examState.count=+b.dataset.count;renderExam()});
+    $("#exam-start").onclick=()=>{
+      examState.questions=orderPool(pool,v.subjectId,v.lesson,"mcq",Math.min(examState.count,pool.length));
+      examState.answers={};examState.phase="run";examState.startedAt=Date.now();renderExam();window.scrollTo(0,0)};
+    return;
+  }
+  /* run + result */
+  const qs=examState.questions,done=examState.phase==="result";
+  const answered=Object.keys(examState.answers).length;
+  const score=done?qs.filter((q,i)=>examState.answers[i]===q.correct).length:0;
+  app.innerHTML=examShell(head
+    +(done?'<section class="card glass score-hero rise"><div class="big-score num">'+score+" / "+qs.length+"</div>"
+      +'<p class="muted" style="font-size:17px">'+(score===qs.length?"علامة كاملة! عاش يا بطل 🏆":score>=qs.length*.7?"شغل حلو! بص على غلطاتك تحت 👇":"متزعلش — الغلطات اتسجلت في «أخطائي» عشان تراجعها 💪")+"</p>"
+      +'<div class="row" style="justify-content:center"><button class="btn press" id="exam-again">امتحان جديد بأسئلة جديدة</button>'
+      +'<button class="btn ghost press" id="exam-to-lesson">ارجع للدرس</button></div></section>'
+      :'<div class="exam-head glass rise"><div class="row"><b class="grow">جاوبت '+answered+" من "+qs.length+"</b>"
+       +'<span class="badge num">'+Math.round(answered/qs.length*100)+'%</span></div>'
+       +'<div class="progress" style="margin-top:10px"><i style="width:'+(answered/qs.length*100)+'%"></i></div></div>')
+    +'<div class="exam-list" style="margin-top:16px">'
+    +qs.map((q,i)=>{
+      const sel=examState.answers[i];
+      return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)+"</div>"
+      +'<p class="qtext">'+fmt(q.q)+"</p>"
+      +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
+      +'<div class="options">'+(q.options||[]).map((op,oi)=>{
+          let cls="option press";
+          if(done&&oi===q.correct)cls+=" correct";
+          else if(done&&oi===sel)cls+=" wrong";
+          else if(!done&&oi===sel)cls+=" sel";
+          return '<button class="'+cls+'" data-answer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
+            +'<span class="letter">'+["أ","ب","ج","د","هـ","و"][oi]+"</span><span>"+fmt(op)+"</span></button>"}).join("")
+      +"</div>"
+      +(done&&q.explanation?'<div class="explain">💡 '+fmt(q.explanation)+"</div>":"")
+      +"</article>"}).join("")
+    +"</div>"
+    +(done?"":'<button class="btn block press" id="exam-submit" style="margin-top:20px;min-height:58px;font-size:18px">سلّم الامتحان ✓</button>'));
+  bindShell();bindExamBack(v);
+  $$("[data-answer]").forEach(b=>b.onclick=()=>{
+    const[i,oi]=b.dataset.answer.split(":").map(Number);
+    examState.answers[i]=oi;renderExam()});
+  const submit=$("#exam-submit");
+  if(submit)submit.onclick=()=>{
+    if(answered<qs.length&&!confirm("لسه فيه "+(qs.length-answered)+" سؤال من غير إجابة. تسلّم برضه؟"))return;
+    qs.forEach((q,i)=>{
+      if(examState.answers[i]!==q.correct){
+        addMistake({q:q.q,subjectId:v.subjectId,subjectName:s?s.name:"",lesson:v.lesson,
+          options:q.options,correct:q.correct,correctText:(q.options||[])[q.correct]||"",
+          explanation:q.explanation||"",source:q.source||"",type:"mcq"});
+      }});
+    markSeen(v.subjectId,v.lesson,"mcq",qs);
+    const sc=qs.filter((q,i)=>examState.answers[i]===q.correct).length;
+    S.scores.push({id:uid(),title:"اختيارات — "+v.lesson,score:sc,total:qs.length,date:todayKey(),kind:"mcq"});
+    logSession(Math.max(1,Math.round((Date.now()-examState.startedAt)/60000)));
+    save();examState.phase="result";renderExam();window.scrollTo(0,0)};
+  const again=$("#exam-again");if(again)again.onclick=()=>{examState.phase="setup";renderExam();window.scrollTo(0,0)};
+  const tl=$("#exam-to-lesson");if(tl)tl.onclick=()=>{examState=null;go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+}
+function bindExamBack(v){
+  const b=$("#exam-back");
+  if(b)b.onclick=()=>{examState=null;essayState=null;
+    go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+}
+
+/* ================= essay exam ================= */
+let essayState=null;
+function essayType(q){
+  const t=String(q.type||"");
+  return /مسأل|مسائل|problem|calc|numeric|حساب/.test(t)?"problem":"theory";
+}
+async function renderEssay(){
+  const v=route.view;const app=$("#app");
+  if(!essayState||essayState.key!==v.subjectId+"|"+v.lesson+"|essay"){
+    essayState={key:v.subjectId+"|"+v.lesson+"|essay",phase:"loading",count:5,typeFilter:"all",
+      pool:null,questions:[],answers:{},shown:{},grades:{},startedAt:null,grading:false};
+    app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة المقالي…"));bindShell();
+    try{
+      await ensureCurriculum();
+      essayState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"essay");
+      essayState.phase=essayState.pool.length?"setup":"empty";
+    }catch(e){essayState.phase="error"}
+    if(route.view===v)renderEssay();
+    return;
+  }
+  const s=subjectById(v.subjectId);
+  const head='<button class="back-btn press" id="exam-back">→ ارجع للدرس</button>'
+    +'<p class="faint small" style="margin:0">'+esc(s?s.name:"")+" • "+esc(v.unit)+"</p>"
+    +'<h1 class="page">✍️ امتحان مقالي</h1><p class="lede">'+esc(v.lesson)+"</p>";
+  if(essayState.phase==="loading"){app.innerHTML=examShell(head+loadingHTML());bindShell();bindExamBack(v);return}
+  if(essayState.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل أسئلة المقالي.","exam-retry"));bindShell();bindExamBack(v);
+    $("#exam-retry").onclick=()=>{essayState=null;renderEssay()};return}
+  if(essayState.phase==="empty"){app.innerHTML=examShell(head
+    +'<div class="card glass empty rise"><span class="big">🕐</span>أسئلة مقالي الدرس ده لسه بتتجهز — قريباً إن شاء الله.</div>');
+    bindShell();bindExamBack(v);return}
+  if(essayState.phase==="setup"){
+    const filtered=essayState.pool.filter(q=>essayState.typeFilter==="all"||essayType(q)===essayState.typeFilter);
+    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>امتحانك على مزاجك</h2>'
+      +'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+essayState.pool.length+'</b> سؤال مقالي. بنبدأ باللي ما شفتوش، وأسئلة الوزارة الأول.</p>'
+      +'<div class="field"><label>نوع الأسئلة</label><div class="chips">'
+      +[["all","الكل"],["problem","مسائل"],["theory","نظري"]].map(([k,l])=>
+        '<button class="chip press '+(essayState.typeFilter===k?"on":"")+'" data-etype="'+k+'">'+l+"</button>").join("")+"</div></div>"
+      +'<div class="field"><label>كام سؤال؟</label><div class="chips">'
+      +[5,10,20].map(n=>'<button class="chip press '+(essayState.count===n?"on":"")+'" data-ecount="'+n+'">'
+        +Math.min(n,filtered.length)+" سؤال</button>").join("")+"</div></div>"
+      +(filtered.length?"":'<p class="muted">مفيش أسئلة من النوع ده في الدرس ده.</p>')
+      +'<button class="btn violet block press" id="essay-start" '+(filtered.length?"":"disabled")+' style="margin-top:8px">ابدأ الامتحان 🚀</button></section>');
+    bindShell();bindExamBack(v);
+    $$("[data-etype]").forEach(b=>b.onclick=()=>{essayState.typeFilter=b.dataset.etype;renderEssay()});
+    $$("[data-ecount]").forEach(b=>b.onclick=()=>{essayState.count=+b.dataset.ecount;renderEssay()});
+    const start=$("#essay-start");
+    if(start)start.onclick=()=>{
+      essayState.questions=orderPool(filtered,v.subjectId,v.lesson,"essay",Math.min(essayState.count,filtered.length));
+      essayState.answers={};essayState.shown={};essayState.grades={};essayState.scoreId=null;
+      essayState.phase="run";essayState.startedAt=Date.now();renderEssay();window.scrollTo(0,0)};
+    return;
+  }
+  const qs=essayState.questions,done=essayState.phase==="result";
+  const totalMarks=qs.reduce((a,q)=>a+(q.marks||0),0);
+  const gotMarks=qs.reduce((a,q,i)=>a+(essayState.grades[i]?essayState.grades[i].marks:0),0);
+  app.innerHTML=examShell(head
+    +(done?'<section class="card glass score-hero rise"><div class="big-score num">'+round1(gotMarks)+" / "+totalMarks+"</div>"
+      +'<p class="muted" style="font-size:17px">درجتك اتسجلت، والنقط اللي فاتتك راحت «أخطائي» تراجعها. تقدر تعدّل أي درجة تحت لو شايف التصحيح ظلمك.</p>'
+      +'<div class="row" style="justify-content:center"><button class="btn violet press" id="essay-again">امتحان جديد بأسئلة جديدة</button>'
+      +'<button class="btn ghost press" id="essay-to-lesson">ارجع للدرس</button></div></section>':"")
+    +'<div class="exam-list" style="margin-top:16px">'
+    +qs.map((q,i)=>{
+      const g=essayState.grades[i];
+      return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)
+      +'<span class="badge">'+(essayType(q)==="problem"?"مسألة":"نظري")+'</span>'
+      +'<span class="badge num">'+(q.marks||0)+" درجة</span></div>"
+      +'<p class="qtext">'+fmt(q.q)+"</p>"
+      +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
+      +'<div class="field" style="margin-top:14px"><label>إجابتك</label>'
+      +'<textarea class="input" data-essay-answer="'+i+'" placeholder="اكتب إجابتك هنا زي ما هتكتبها في الامتحان…" '+(done?"readonly":"")+">"
+      +esc(essayState.answers[i]||"")+"</textarea></div>"
+      +'<button class="btn ghost sm press" data-toggle-model="'+i+'">'
+      +(essayState.shown[i]?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية")+"</button>"
+      +(essayState.shown[i]
+        ?'<div class="model-answer"><b>الإجابة النموذجية:</b><ul style="margin:8px 0 0;padding-inline-start:20px">'
+         +(q.points||[]).map(p=>"<li>"+fmt(p.point)+' <span class="badge num">'+(p.marks||0)+" د</span></li>").join("")
+         +"</ul></div>":"")
+      +(g?'<div class="explain">'+(g.method==="ai"?"🤖 تصحيح بالذكاء الاصطناعي":g.method==="ai-fallback"?"🔑 التصحيح بالكلمات المفتاحية (الذكاء الاصطناعي ما ردش)":"🔑 تصحيح بالكلمات المفتاحية")
+         +'<br><b>درجتك: </b><input class="marks-input num" type="number" min="0" max="'+(q.marks||0)+'" step="0.5" value="'+g.marks+'" data-adjust="'+i+'"> من '+(q.marks||0)
+         +(g.feedback?'<div style="margin-top:8px">'+esc(g.feedback)+"</div>":"")
+         +(g.missed&&g.missed.length?'<div style="margin-top:8px"><b>نقط فاتتك:</b><ul style="margin:6px 0 0;padding-inline-start:20px">'
+            +g.missed.map(m=>"<li>"+fmt(m)+"</li>").join("")+"</ul></div>":"")
+         +"</div>":"")
+      +"</article>"}).join("")
+    +"</div>"
+    +(done?"":'<button class="btn violet block press" id="essay-submit" style="margin-top:20px;min-height:58px;font-size:18px" '
+      +(essayState.grading?"disabled":"")+">"+(essayState.grading?"بنصحح… استنى ثواني ⏳":"✓ صحح إجاباتي")+"</button>"
+      +'<p class="small faint" style="text-align:center">'
+      +(S.settings.gemini||S.settings.groq?"التصحيح بالذكاء الاصطناعي شغال بمفتاحك، ولو ما ردش هنصحح بالكلمات المفتاحية."
+        :"التصحيح بالكلمات المفتاحية شغال من غير نت. عايز تصحيح بالذكاء الاصطناعي؟ حط مفتاحك المجاني من الإعدادات.")
+      +"</p>"));
+  bindShell();bindExamBack(v);
+  $$("[data-essay-answer]").forEach(t=>t.oninput=()=>{essayState.answers[+t.dataset.essayAnswer]=t.value});
+  $$("[data-toggle-model]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.toggleModel;essayState.shown[i]=!essayState.shown[i];renderEssay()});
+  $$("[data-adjust]").forEach(inp=>inp.onchange=()=>{
+    const i=+inp.dataset.adjust,q=qs[i];
+    let val=parseFloat(inp.value);if(isNaN(val))val=0;
+    val=Math.max(0,Math.min(q.marks||0,val));
+    essayState.grades[i].marks=val;saveScoreEssay(v);renderEssay()});
+  const submit=$("#essay-submit");
+  if(submit)submit.onclick=async()=>{
+    essayState.grading=true;renderEssay();
+    for(let i=0;i<qs.length;i++){
+      essayState.grades[i]=await gradeEssay(qs[i],essayState.answers[i]||"");
+    }
+    qs.forEach((q,i)=>{
+      const g=essayState.grades[i];
+      if(g.missed&&g.missed.length){
+        addMistake({q:q.q,subjectId:v.subjectId,subjectName:s?s.name:"",lesson:v.lesson,
+          correctText:"",explanation:"نقط فاتتك: "+g.missed.join(" • "),source:q.source||"",type:"essay"});
+      }});
+    markSeen(v.subjectId,v.lesson,"essay",qs);
+    logSession(Math.max(1,Math.round((Date.now()-essayState.startedAt)/60000)));
+    essayState.grading=false;essayState.phase="result";
+    saveScoreEssay(v);save();renderEssay();window.scrollTo(0,0)};
+  const again=$("#essay-again");if(again)again.onclick=()=>{essayState.phase="setup";renderEssay();window.scrollTo(0,0)};
+  const tl=$("#essay-to-lesson");if(tl)tl.onclick=()=>{essayState=null;go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+}
+function round1(n){return Math.round(n*10)/10}
+function saveScoreEssay(v){
+  const qs=essayState.questions;
+  const total=qs.reduce((a,q)=>a+(q.marks||0),0);
+  const got=round1(qs.reduce((a,q,i)=>a+(essayState.grades[i]?essayState.grades[i].marks:0),0));
+  const title="مقالي — "+v.lesson;
+  if(essayState.scoreId){
+    const sc=S.scores.find(x=>x.id===essayState.scoreId);
+    if(sc){sc.score=got;sc.total=total;save();return}
+  }
+  essayState.scoreId=uid();
+  S.scores.push({id:essayState.scoreId,title,score:got,total,date:todayKey(),kind:"essay"});
+  save();
+}
+function keywordGrade(q,answer){
+  const ans=norm(answer);
+  let marks=0;const missed=[];
+  for(const p of q.points||[]){
+    const kws=(p.keywords&&p.keywords.length?p.keywords:[p.point]).map(norm).filter(Boolean);
+    const hit=kws.some(k=>ans.includes(k));
+    if(hit)marks+=p.marks||0;else missed.push(p.point);
+  }
+  return{marks:round1(Math.min(marks,q.marks||marks)),missed,method:"keyword",
+    feedback:answer.trim()?"":"ما كتبتش إجابة — اكتب حتى لو مش متأكد، المحاولة بتعلّم."};
+}
+async function gradeEssay(q,answer){
+  const fallback=keywordGrade(q,answer);
+  if(!answer.trim())return fallback;
+  if(!S.settings.gemini&&!S.settings.groq)return fallback;
+  const prompt="انت مصحح امتحان ثانوية عامة مصري. صحح إجابة الطالب على السؤال ده حسب نقط الإجابة النموذجية ودرجاتها.\n"
+    +"السؤال: "+q.q+"\nالدرجة الكلية: "+(q.marks||0)+"\nنقط الإجابة النموذجية:\n"
+    +(q.points||[]).map((p,i)=>(i+1)+". "+p.point+" ("+(p.marks||0)+" درجة)").join("\n")
+    +"\nإجابة الطالب: "+answer
+    +"\nرد بـ JSON بس من غير أي كلام تاني بالشكل ده: {\"marks\": رقم, \"feedback\": \"ملاحظة قصيرة بالعربي\", \"missed\": [\"النقط اللي فاتت الطالب\"]}";
+  try{
+    let text=null;
+    if(S.settings.gemini){
+      const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
+        +encodeURIComponent(S.settings.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      if(r.ok){const j=await r.json();
+        text=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text||"").join("")}
+    }
+    if(!text&&S.settings.groq){
+      const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.groq},
+        body:JSON.stringify({model:"llama-3.3-70b-versatile",messages:[{role:"user",content:prompt}],temperature:0.2})});
+      if(r.ok){const j=await r.json();text=j.choices&&j.choices[0]&&j.choices[0].message.content}
+    }
+    if(!text)throw new Error("no ai reply");
+    const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error("bad json");
+    const parsed=JSON.parse(m[0]);
+    let marks=parseFloat(parsed.marks);if(isNaN(marks))throw new Error("bad marks");
+    marks=round1(Math.max(0,Math.min(q.marks||marks,marks)));
+    return{marks,feedback:String(parsed.feedback||""),
+      missed:Array.isArray(parsed.missed)?parsed.missed.map(String):fallback.missed,method:"ai"};
+  }catch(e){
+    return{...fallback,method:"ai-fallback"};
+  }
+}
+
+/* ================= exam from mistakes ================= */
+let mistakeExamState=null;
+function renderMistakeExam(){
+  const app=$("#app");
+  if(!mistakeExamState){
+    const pool=S.mistakes.filter(m=>Array.isArray(m.options)&&m.options.length);
+    mistakeExamState={questions:shuffle(pool).slice(0,20),answers:{},phase:"run"};
+  }
+  const st=mistakeExamState,qs=st.questions,done=st.phase==="result";
+  const score=done?qs.filter((q,i)=>st.answers[i]===q.correct).length:0;
+  app.innerHTML=examShell('<button class="back-btn press" id="me-back">→ ارجع لتقدمي</button>'
+    +'<h1 class="page">❌ امتحان من أخطائك</h1>'
+    +'<p class="lede">نفس الأسئلة اللي غلطت فيها — ورينا اتعلمت منها ولا لسه.</p>'
+    +(done?'<section class="card glass score-hero rise"><div class="big-score num">'+score+" / "+qs.length+"</div>"
+      +'<p class="muted">'+(score===qs.length?"صلّحت كل أخطائك! 🏆":"اللي لسه بتغلط فيه هيفضل في «أخطائي» تراجعه تاني.")+"</p></section>":"")
+    +(qs.length?'<div class="exam-list" style="margin-top:16px">'
+      +qs.map((q,i)=>{const sel=st.answers[i];
+        return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"
+        +'<span class="badge">'+esc(q.subjectName||"")+"</span></div>"
+        +'<p class="qtext">'+fmt(q.q)+"</p>"
+        +'<div class="options">'+q.options.map((op,oi)=>{
+            let cls="option press";
+            if(done&&oi===q.correct)cls+=" correct";
+            else if(done&&oi===sel)cls+=" wrong";
+            else if(!done&&oi===sel)cls+=" sel";
+            return '<button class="'+cls+'" data-me-answer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
+              +'<span class="letter">'+["أ","ب","ج","د","هـ","و"][oi]+"</span><span>"+fmt(op)+"</span></button>"}).join("")
+        +"</div>"
+        +(done&&q.explanation?'<div class="explain">💡 '+fmt(q.explanation)+"</div>":"")
+        +"</article>"}).join("")+"</div>"
+      +(done?"":'<button class="btn block press" id="me-submit" style="margin-top:20px;min-height:58px;font-size:18px">سلّم الامتحان ✓</button>')
+      :'<div class="card glass empty rise"><span class="big">🌟</span>مفيش أخطاء اختيارات لسه — حل امتحانات من «الدروس» وأخطائك هتتجمع هنا.</div>'));
+  bindShell();
+  $("#me-back").onclick=()=>{mistakeExamState=null;go("progress")};
+  $$("[data-me-answer]").forEach(b=>b.onclick=()=>{
+    const[i,oi]=b.dataset.meAnswer.split(":").map(Number);st.answers[i]=oi;renderMistakeExam()});
+  const submit=$("#me-submit");
+  if(submit)submit.onclick=()=>{
+    qs.forEach((q,i)=>{
+      if(st.answers[i]===q.correct)S.mistakes=S.mistakes.filter(m=>m.id!==q.id);
+    });
+    S.scores.push({id:uid(),title:"امتحان من أخطائك",
+      score:qs.filter((q,i)=>st.answers[i]===q.correct).length,total:qs.length,date:todayKey(),kind:"mistakes"});
+    save();st.phase="result";renderMistakeExam();window.scrollTo(0,0)};
+}
+
+/* ================= init ================= */
+applyTheme();
+render();
+</script>
+</body>
+</html>

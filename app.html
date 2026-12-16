@@ -172,6 +172,18 @@ html[data-theme="light"] .badge.training{color:#0369a1}
 .photo-grid .del{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(10,15,35,.75);color:#fff;font-size:14px}
 audio{width:100%;margin-top:8px}
 
+
+/* lesson schedule */
+.sched-grid{display:grid;gap:14px}
+.sched-day{border:1px solid var(--border-soft);border-radius:19px;padding:14px;background:var(--input)}
+.sched-day.today{border-color:rgba(56,189,248,.6);box-shadow:inset 0 0 0 1px rgba(56,189,248,.45)}
+.sched-day h3{margin:0 0 9px;font-size:16.5px;display:flex;gap:8px;align-items:center}
+.sched-item{display:flex;gap:10px;align-items:center;width:100%;text-align:start;color:inherit;padding:11px 12px;border-radius:15px;border:1px solid var(--border-soft);background:var(--input);margin-top:8px;font-weight:700;line-height:1.7}
+.sched-item .t{flex:1;min-width:0}
+.sched-time{font-family:Inter,"Noto Sans Arabic",sans-serif;font-weight:800;white-space:nowrap}
+@media (min-width:768px){.sched-grid{grid-template-columns:repeat(2,1fr)}}
+@media (min-width:1180px){.sched-grid{grid-template-columns:repeat(3,1fr)}}
+
 /* flashcards */
 .flash{min-height:190px;display:grid;place-items:center;text-align:center;cursor:pointer;perspective:900px}
 .flash .inner{transition:transform .55s cubic-bezier(.34,1.4,.5,1);transform-style:preserve-3d;position:relative;width:100%}
@@ -302,11 +314,11 @@ function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><sp
 
 /* ================= state ================= */
 const LS_KEY="mozakrty-web-v1";
-const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],
+const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],schedule:[],
   sessions:[],seeded:false,settings:{theme:"dark",gemini:"",groq:""}};
 let S=loadState();
 function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
-  const p=JSON.parse(raw);return {...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}}}
+  const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];return st}
   catch(e){return structuredClone(DEFAULTS)}}
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}}
 function applyTheme(){document.documentElement.dataset.theme=S.settings.theme==="light"?"light":"dark";
@@ -609,6 +621,7 @@ async function viewToday(view){
     +'<section class="card glass rise"><h2>✅ مهام النهاردة</h2>'+taskRows
     +'<form id="task-form" class="row" style="margin-top:14px"><input class="input grow" id="task-input" placeholder="ضيف مهمة جديدة…">'
     +'<button class="btn sm press" type="submit">ضيف</button></form></section>'
+    +todayLessonsCardHTML(curr)
     /* energy */
     +'<section class="card glass rise rise2"><h2>🔋 على قد طاقتي</h2>'
     +'<p class="muted small" style="margin-top:0">قولنا طاقتك ووقتك، ونركّب لك جلسة على قدك من المتراكم وأخطائك وكلماتك وقوانينك.</p>'
@@ -656,6 +669,8 @@ async function viewToday(view){
   $$("[data-deltask]").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(t=>t.id!==b.dataset.deltask);save();render()});
   $("#task-form").onsubmit=e=>{e.preventDefault();const v=$("#task-input").value.trim();if(!v)return;
     S.tasks.push({id:uid(),text:v,done:false,date:t,kind:"custom"});save();render()};
+  const tsa=$("#today-sched-add");if(tsa)tsa.onclick=()=>{schedEditId=null;schedFormOpen=true;go("lessons")};
+  bindSchedule(curr);
   $$("[data-energy]").forEach(b=>b.onclick=()=>{energy.level=b.dataset.energy;energy.plan=null;render()});
   $$("[data-mins]").forEach(b=>b.onclick=()=>{energy.minutes=+b.dataset.mins;energy.plan=null;render()});
   $("#energy-go").onclick=()=>{energy.plan=composeSession();render()};
@@ -738,6 +753,86 @@ function startTimer(){
 function pauseTimer(){stopTimer();render()}
 function stopTimer(){timer.running=false;if(timer.int)clearInterval(timer.int);timer.int=null}
 
+
+/* ================= lesson schedule (مواعيد الدروس) ================= */
+const WEEK_DAYS=[[6,"السبت"],[0,"الأحد"],[1,"الاثنين"],[2,"الثلاثاء"],[3,"الأربعاء"],[4,"الخميس"],[5,"الجمعة"]];
+const DAY_NAME=Object.fromEntries(WEEK_DAYS);
+let schedEditId=null,schedFormOpen=false;
+function fmtClock(min){if(min==null||min==="")return"";let h=Math.floor(min/60),m=min%60;const ap=h<12?"صباحاً":"مساءً";h=h%12||12;
+  return h+":"+String(m).padStart(2,"0")+" "+ap}
+function timeToMin(v){if(!v)return null;const[a,b]=v.split(":").map(Number);return a*60+(b||0)}
+function minToTime(min){if(min==null)return"";return String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0")}
+function todayDow(){return egyptNow().getDay()}
+function lessonsOn(dow){return (S.schedule||[]).filter(x=>x.day===dow).sort((a,b)=>(a.startMin??0)-(b.startMin??0))}
+function schedSubjectName(curr,id){const s=curr&&curr.subjects.find(x=>x.id===id);return s?s.name:"مادة"}
+function schedRowHTML(curr,x){
+  const subj=curr&&curr.subjects.find(s=>s.id===x.subjectId);
+  const[ic,bg]=subj?subjectStyle(subj):["📚","linear-gradient(145deg,#38bdf8,#7c3aed)"];
+  const end=x.endMin!=null?' <span class="faint">← الرجوع '+esc(fmtClock(x.endMin))+"</span>":"";
+  return '<button class="sched-item press" data-sched-edit="'+esc(x.id)+'" title="دوس للتعديل">'
+    +'<span class="subject-ico" style="width:42px;height:42px;border-radius:14px;font-size:20px;background:'+bg+'">'+ic+"</span>"
+    +'<span class="t"><b>'+esc(schedSubjectName(curr,x.subjectId))+"</b>"
+    +(x.note?'<br><span class="muted small">'+esc(x.note)+"</span>":"")
+    +'</span><span class="sched-time">'+esc(fmtClock(x.startMin))+end+"</span></button>";
+}
+function scheduleCardHTML(curr){
+  const td=todayDow();
+  const days=WEEK_DAYS.map(([dow,name])=>{
+    const items=lessonsOn(dow);
+    return '<div class="sched-day'+(dow===td?" today":"")+'"><h3>'+name
+      +(dow===td?' <span class="badge ministry">النهارده</span>':"")+"</h3>"
+      +(items.length?items.map(x=>schedRowHTML(curr,x)).join(""):'<div class="faint small">يوم فاضي</div>')
+      +"</div>";
+  }).join("");
+  const editing=schedEditId?(S.schedule||[]).find(x=>x.id===schedEditId):null;
+  let form="";
+  if(schedFormOpen){
+    const subjOpts=curr.subjects.map(s=>'<option value="'+esc(s.id)+'"'+(editing&&editing.subjectId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
+    const dayOpts=WEEK_DAYS.map(([dow,name])=>'<option value="'+dow+'"'+((editing?editing.day:td)===dow?" selected":"")+">"+name+"</option>").join("");
+    form='<form id="sched-form" class="stack" style="margin-top:16px;gap:11px">'
+      +"<h3>"+(editing?"تعديل موعد الدرس":"موعد درس جديد")+"</h3>"
+      +'<div class="grid grid-2" style="gap:11px">'
+      +'<div class="field" style="margin:0"><label>المادة</label><select class="input" id="sched-subject">'+subjOpts+"</select></div>"
+      +'<div class="field" style="margin:0"><label>اليوم</label><select class="input" id="sched-day">'+dayOpts+"</select></div>"
+      +'<div class="field" style="margin:0"><label>وقت البداية</label><input class="input" type="time" id="sched-start" required value="'+(editing?minToTime(editing.startMin):"12:00")+'"></div>'
+      +'<div class="field" style="margin:0"><label>وقت النهاية / الرجوع (اختياري)</label><input class="input" type="time" id="sched-end" value="'+(editing?minToTime(editing.endMin):"")+'"></div>'
+      +"</div>"
+      +'<div class="field" style="margin:0"><label>ملحوظة (اختياري)</label><input class="input" id="sched-note" maxlength="80" placeholder="مثال: عند مستر فلان" value="'+esc(editing?editing.note||"":"")+'"></div>'
+      +'<div class="row"><button class="btn press grow" type="submit">حفظ</button>'
+      +'<button class="btn ghost press grow" type="button" id="sched-cancel">إلغاء</button>'
+      +(editing?'<button class="btn danger press grow" type="button" id="sched-delete">امسح الموعد</button>':"")
+      +"</div></form>";
+  }
+  return '<section class="card glass rise" style="margin-bottom:16px"><h2>🗓️ مواعيد الدروس</h2>'
+    +'<p class="muted small" style="margin-top:0">جدول دروسك الأسبوعي — دوس على أي موعد عشان تعدّله أو تمسحه.</p>'
+    +((S.schedule||[]).length?"":'<div class="empty"><span class="big">🗓️</span>لسه ما ضفتش مواعيد دروسك — ضيف أول موعد تحت 👇</div>')
+    +'<div class="sched-grid">'+days+"</div>"
+    +(schedFormOpen?form:'<button class="btn block press" id="sched-add" style="margin-top:16px">+ إضافة موعد درس</button>')
+    +"</section>";
+}
+function bindSchedule(curr){
+  const add=$("#sched-add");if(add)add.onclick=()=>{schedEditId=null;schedFormOpen=true;render()};
+  $$("[data-sched-edit]").forEach(b=>b.onclick=()=>{schedEditId=b.dataset.schedEdit;schedFormOpen=true;
+    if(route.tab!=="lessons"){go("lessons")}else render()});
+  const cancel=$("#sched-cancel");if(cancel)cancel.onclick=()=>{schedFormOpen=false;schedEditId=null;render()};
+  const del=$("#sched-delete");if(del)del.onclick=()=>{S.schedule=S.schedule.filter(x=>x.id!==schedEditId);
+    schedFormOpen=false;schedEditId=null;save();toast("اتمسح الموعد");render()};
+  const f=$("#sched-form");if(f)f.onsubmit=e=>{e.preventDefault();
+    const startMin=timeToMin($("#sched-start").value);
+    if(startMin==null){toast("اختار وقت بداية الدرس");return}
+    const item={id:schedEditId||uid(),subjectId:$("#sched-subject").value,day:+$("#sched-day").value,
+      startMin,endMin:timeToMin($("#sched-end").value),note:$("#sched-note").value.trim()};
+    if(schedEditId)S.schedule=S.schedule.map(x=>x.id===schedEditId?item:x);else S.schedule.push(item);
+    schedFormOpen=false;schedEditId=null;save();toast("اتحفظ موعد الدرس ✅");render()};
+}
+function todayLessonsCardHTML(curr){
+  const items=lessonsOn(todayDow());
+  return '<section class="card glass rise"><h2>🗓️ دروس النهارده</h2>'
+    +(items.length?items.map(x=>schedRowHTML(curr,x)).join("")
+      :'<div class="empty"><span class="big">🎉</span>مفيش دروس النهارده — فرصة تخلّص متراكم 💪<br><br><button class="btn sm press" id="today-sched-add">ضيف مواعيد دروسك</button></div>')
+    +"</section>";
+}
+
 /* ================= lessons ================= */
 let lessonSearch="";
 function subjectProgress(s){
@@ -764,6 +859,7 @@ async function viewLessons(view){
   }
   view.innerHTML='<h1 class="page rise">📚 الدروس</h1>'
     +'<p class="lede rise">منهجك كامل حسب سنتك وشعبتك — افتح المادة واختار الدرس وحل امتحانه.</p>'
+    +scheduleCardHTML(curr)
     +'<div class="field rise"><input class="input" id="lesson-search" placeholder="🔍 دوّر على درس…" value="'+esc(lessonSearch)+'"></div>'
     +results
     +'<div class="grid subjects-grid">'
@@ -776,6 +872,7 @@ async function viewLessons(view){
       +'<div class="progress" style="margin-top:14px"><i style="width:'+p.pct+'%"></i></div>'
       +'<div class="faint small" style="margin-top:7px">خلصت '+p.done+" من "+p.total+" درس</div></button>"}).join("")
     +"</div>";
+  bindSchedule(curr);
   const search=$("#lesson-search");
   search.oninput=e=>{lessonSearch=e.target.value;
     clearTimeout(search._t);search._t=setTimeout(()=>{render().then(()=>{const n=$("#lesson-search");

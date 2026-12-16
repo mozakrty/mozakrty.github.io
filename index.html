@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة. منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لكل درس، أسئلة حقيقية من الوزارة مكتوب مصدرها، متراكم ومهام وتقدم وكلمات وقوانين.">
-<meta name="keywords" content="مذاكرتي, أولى ثانوي, تانية ثانوي, تالتة ثانوي, بكالوريا, ثانوية عامة, أسئلة وزارة, امتحان كل درس, مقالي">
+<meta name="description" content="مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة. منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لدروس المنهج، أسئلة حقيقية من الوزارة مكتوب مصدرها، متراكم ومهام وتقدم وكلمات وقوانين.">
+<meta name="keywords" content="مذاكرتي, أولى ثانوي, تانية ثانوي, تالتة ثانوي, بكالوريا, ثانوية عامة, أسئلة وزارة, امتحان دروس المنهج, مقالي">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:title" content="مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة">
-<meta property="og:description" content="منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لكل درس، وأسئلة حقيقية من الوزارة مكتوب مصدرها وسنتها.">
+<meta property="og:description" content="منهجك كامل حسب سنتك وشعبتك، امتحان اختيارات ومقالي لدروس المنهج، وأسئلة حقيقية من الوزارة مكتوب مصدرها وسنتها.">
 <meta property="og:locale" content="ar_EG">
-<link rel="icon" href="data:,">
+<meta property="og:url" content="https://mozakrty.github.io/">
+<meta name="theme-color" content="#060b1c">
+<link rel="canonical" href="https://mozakrty.github.io/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f8bff'/%3E%3Cpath d='M32 16c-4-3.2-9.3-4.4-15-4.4v33.6c5.7 0 11 1.2 15 4.4 4-3.2 9.3-4.4 15-4.4V11.6c-5.7 0-11 1.2-15 4.4Z' fill='%23fff'/%3E%3Cpath d='M32 16v33.6' stroke='%237c3aed' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>مذاكرتي — تطبيق مذاكرة لأولى وتانية وتالتة ثانوي بكالوريا وثانوية عامة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -145,7 +148,7 @@
     background:linear-gradient(145deg,#d946ef,#7c3aed);
     box-shadow:inset 0 2px 2px rgba(255,255,255,.55),0 10px 22px rgba(168,85,247,.45)}
   .subject-ico svg{width:30px;height:30px}
-  .sheet-head h3{margin:0;font-size:23px;font-weight:800;line-height:1.4}
+  .sheet-head .sheet-title{margin:0;font-size:23px;font-weight:800;line-height:1.4}
   .sheet-head p{margin:2px 0 0;font-size:14px;color:#a9bce4;font-weight:600}
   .close-x{margin-inline-start:auto;width:38px;height:38px;flex:none;border-radius:50%;display:grid;place-items:center;
     background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#dbe7ff;font-size:16px}
@@ -235,6 +238,12 @@
     .features{grid-template-columns:repeat(3,1fr)}
     .steps{padding:34px 40px 18px}
   }
+  @media (max-width:480px){
+    .stats{flex-wrap:wrap}
+    .stat{min-width:0;padding:12px 6px}
+    .stat .v{font-size:clamp(17px,5.4vw,27px)}
+    .stat .k{font-size:12.5px}
+  }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
     html{scroll-behavior:auto}
@@ -265,7 +274,7 @@
 
       <h1>مذاكرتي</h1>
       <p class="subtitle">لأولى وتانية وتالتة ثانوي — بكالوريا وثانوية عامة</p>
-      <p class="lede">سجّل بسنتك وشعبتك وافتح على <b>منهجك انت كامل</b>: امتحان اختيارات ومقالي لكل درس، <b>أسئلة حقيقية من الوزارة</b> مكتوب مصدرها وسنتها، ومتراكمك ومهامك وتقدمك في مكان واحد.</p>
+      <p class="lede">سجّل بسنتك وشعبتك وافتح على <b>منهجك انت كامل</b>: امتحان اختيارات ومقالي لدروس المنهج، <b>أسئلة حقيقية من الوزارة</b> مكتوب مصدرها وسنتها، ومتراكمك ومهامك وتقدمك في مكان واحد.</p>
 
       <a class="dl-btn" href="Mozakrty.apk" download>
         <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -273,7 +282,7 @@
         </svg>
         حمّل البرنامج
       </a>
-      <p class="dl-note">نسخة <span class="num">3.3</span><span class="sep">•</span>أندرويد<span class="sep">•</span>حوالي <span class="num">6.9</span> ميجا<span class="sep">•</span>مجاني</p>
+      <p class="dl-note">نسخة <span class="num">3.8</span><span class="sep">•</span>أندرويد <span class="num">7.0+</span><span class="sep">•</span>حوالي <span class="num">7.2</span> ميجا<span class="sep">•</span>مجاني</p>
 
       <div class="stats" aria-label="محتوى البرنامج">
         <div class="stat glass"><div class="v num">68,000+</div><div class="k">سؤال اختيارات ومقالي</div></div>
@@ -305,7 +314,7 @@
                 </svg>
               </div>
               <div>
-                <h3>مقالي</h3>
+                <div class="sheet-title">مقالي</div>
                 <p>التيار الكهربي وقانون أوم</p>
               </div>
               <span class="close-x" aria-hidden="true">✕</span>
@@ -345,8 +354,8 @@
         <div class="ico blue" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="m8.8 12.6 2.2 2.2 4.2-4.6"/><path d="M8.8 7.6h6.4"/></svg>
         </div>
-        <h3>امتحان اختيارات ومقالي لكل درس</h3>
-        <p>لكل درس في منهجك امتحان اختيارات وامتحان مقالي، وكل مرة تحل بتجيلك أسئلة جديدة ما شفتهاش قبل كده، فمفيش حفظ للإجابات.</p>
+        <h3>امتحان اختيارات ومقالي لدروس المنهج</h3>
+        <p>لدروس منهجك امتحان اختيارات وامتحان مقالي (امتحانات العربي قريباً)، وكل مرة تحل بتجيلك أسئلة جديدة ما شفتهاش قبل كده، فمفيش حفظ للإجابات.</p>
       </article>
 
       <article class="feature glass reveal-up d1">
@@ -362,7 +371,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 4.9 7.4 4.3 4.5 4.3v14c2.9 0 5.5.6 7.5 2.2 2-1.6 4.6-2.2 7.5-2.2v-14c-2.9 0-5.5.6-7.5 2.2Z"/><path d="M12 6.5v14"/></svg>
         </div>
         <h3>مقالي بتصحيح فوري</h3>
-        <p>اكتب إجابتك زي ما هتكتبها في الامتحان، وصححها وخد درجتك وملاحظاتك على طول، مع الإجابة النموذجية قدامك تقارن بيها.</p>
+        <p>اكتب إجابتك زي ما هتكتبها في الامتحان، وصححها وخد درجتك وملاحظاتك على طول، مع الإجابة النموذجية قدامك تقارن بيها. التصحيح بالذكاء الاصطناعي محتاج مفتاحك المجاني انت واتصال بالنت، والتصحيح بالكلمات المفتاحية شغال من غير نت.</p>
       </article>
 
       <article class="feature glass reveal-up">
@@ -401,7 +410,7 @@
         <span class="n">1</span>
         <div>
           <h3>حمّل الملف</h3>
-          <p>دوس زرار «حمّل البرنامج» واستنى التحميل يخلص، حجمه حوالي ٦٫٩ ميجا بس.</p>
+          <p>دوس زرار «حمّل البرنامج» واستنى التحميل يخلص، حجمه حوالي <span class="num">7.2</span> ميجا بس، وبيشتغل على أندرويد <span class="num">7.0</span> أو أحدث.</p>
         </div>
       </div>
       <div class="step">
@@ -414,15 +423,15 @@
       <div class="step">
         <span class="n">3</span>
         <div>
-          <h3>اسمح بالتثبيت من كروم أول مرة</h3>
-          <p>أندرويد هيطلب منك السماح بالتثبيت من كروم أول مرة بس، فعّلها وكمل.</p>
+          <h3>اسمح بالتثبيت أول مرة</h3>
+          <p>أندرويد هيطلب منك السماح بالتثبيت من التطبيق اللي فتحت منه الملف أول مرة بس — كروم لو فتحته من التحميلات، أو مدير الملفات لو فتحته منه — فعّلها وكمل.</p>
         </div>
       </div>
       <div class="step">
         <span class="n">4</span>
         <div>
           <h3>ثبّت وافتح</h3>
-          <p>دوس «تثبيت»، وبعد ما يخلص افتح «مذاكرتي» وسجّل بسنتك وشعبتك وابدأ أول درس.</p>
+          <p>لو ظهرت لك رسالة حماية Play Protect دوس «تثبيت على أي حال» وكمل، وبعدين دوس «تثبيت»، وبعد ما يخلص افتح «مذاكرتي» وسجّل بسنتك وشعبتك وابدأ أول درس.</p>
         </div>
       </div>
     </div>
@@ -438,7 +447,7 @@
       </svg>
       حمّل البرنامج
     </a>
-    <p class="dl-note" style="position:relative">نسخة <span class="num">3.3</span><span class="sep">•</span>أندرويد<span class="sep">•</span>حوالي <span class="num">6.9</span> ميجا<span class="sep">•</span>مجاني</p>
+    <p class="dl-note" style="position:relative">نسخة <span class="num">3.8</span><span class="sep">•</span>أندرويد <span class="num">7.0+</span><span class="sep">•</span>حوالي <span class="num">7.2</span> ميجا<span class="sep">•</span>مجاني</p>
   </div>
 
   <footer>

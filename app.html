@@ -152,6 +152,15 @@ html[data-theme="light"] .badge.training{color:#0369a1}
 .opt{padding:16px 12px;border-radius:19px;border:1px solid var(--border);background:var(--input);font-weight:800;font-size:16px;text-align:center;line-height:1.6}
 .opt.on{color:#fff;background:linear-gradient(160deg,#38bdf8,#2563eb 55%,#7c3aed);border-color:rgba(255,255,255,.5);
   box-shadow:0 14px 30px rgba(37,99,235,.45),inset 0 2px 2px rgba(255,255,255,.6)}
+/* optional Google sign-in step, right after the signup choices */
+.signup-sync{text-align:center}
+.signup-sync .sync-ico{width:74px;height:74px;margin:4px auto 2px;border-radius:25px;display:grid;place-items:center;font-size:37px;color:#fff;
+  background:linear-gradient(160deg,#38bdf8,#2563eb 55%,#7c3aed);border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 16px 34px rgba(37,99,235,.45),inset 0 2px 2px rgba(255,255,255,.65);animation:floaty 5.5s ease-in-out infinite}
+.signup-sync h2{margin:0;font-size:clamp(23px,5.5vw,30px);line-height:1.55}
+.signup-sync .reason{margin:0;color:var(--muted);line-height:2;font-weight:700;font-size:16.5px}
+.signup-sync .sync-status{margin:0;line-height:1.95;font-weight:700;color:var(--muted)}
+.signup-sync .sync-status:empty{display:none}
 
 /* subjects / lessons */
 .subject-card{text-align:start;width:100%;color:inherit;display:block}
@@ -281,12 +290,36 @@ audio{width:100%;margin-top:8px}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+/* account sync */
+.google-btn{background:#fff;color:#1f2937;border-color:rgba(0,0,0,.14);box-shadow:0 14px 30px rgba(2,6,23,.28),inset 0 1px 0 #fff}
+.google-btn::before{display:none}
+.google-btn svg{width:21px;height:21px;flex:none}
+.sync-dot{width:11px;height:11px;border-radius:50%;flex:none;background:var(--faint);box-shadow:0 0 0 4px rgba(127,160,255,.14)}
+.sync-dot.ok{background:var(--green);box-shadow:0 0 12px rgba(34,197,94,.8)}
+.sync-dot.busy{background:var(--amber);box-shadow:0 0 12px rgba(245,158,11,.8);animation:syncPulse 1s ease-in-out infinite}
+.sync-dot.err{background:var(--red);box-shadow:0 0 12px rgba(248,113,113,.8)}
+@keyframes syncPulse{50%{opacity:.35}}
+.modal-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:18px;background:rgba(3,7,24,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.modal-card{width:min(560px,100%);max-height:92dvh;overflow:auto;border-radius:28px;padding:26px;background:var(--glass-solid)}
+.modal-card h2{margin:0 0 8px}
+.sync-compare{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:16px 0}
+.sync-compare .box{border:1px solid var(--border-soft);border-radius:18px;padding:14px;background:var(--input);line-height:1.95}
+.sync-compare .box b{display:block;margin-bottom:4px}
+@media (max-width:520px){.sync-compare{grid-template-columns:1fr}}
 </style>
+<script type="importmap">
+{"imports":{
+  "firebase/app":"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js",
+  "firebase/auth":"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js",
+  "firebase/firestore":"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+}}
+</script>
 </head>
 <body>
 <div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
 <div id="app"></div>
 <div id="toast-zone"></div>
+<div id="sync-modal-zone"></div>
 <script>
 "use strict";
 /* ================= helpers ================= */
@@ -320,13 +353,306 @@ let S=loadState();
 function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
   const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];return st}
   catch(e){return structuredClone(DEFAULTS)}}
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
+  if(!suppressSync){saveSyncMeta({updatedAt:Date.now()});scheduleSyncUpload()}}
 function applyTheme(){document.documentElement.dataset.theme=S.settings.theme==="light"?"light":"dark";
   document.querySelector('meta[name="theme-color"]').content=S.settings.theme==="light"?"#eef3ff":"#060b1c"}
 function seedStarterTasks(){if(S.seeded)return;S.seeded=true;const t=todayKey();
   S.tasks.push({id:uid(),text:"راجع درس قديم من المتراكم",done:false,date:t,kind:"review"},
     {id:uid(),text:"ذاكر درس جديد من منهجك",done:false,date:t,kind:"lesson"},
     {id:uid(),text:"احفظ ٥ كلمات إنجليزي جديدة",done:false,date:t,kind:"words"});save()}
+
+/* ================= account sync (Google sign-in + Firestore) =================
+   Optional: without sign-in (or offline) the app works exactly as before,
+   purely on this device. When signed in, the student state syncs to
+   Firestore doc users/{uid} as {state: JSON string, updatedAt: ms, schema: 1}.
+   settings.gemini / settings.groq API keys are NEVER uploaded, and lesson
+   photos / voice recordings live in IndexedDB (not in S) so they never sync. */
+const SYNC_META_KEY="mozakrty-web-sync-v1";
+const SYNC_FIELDS=["profile","tasks","backlog","words","laws","mistakes","scores","seen","done","schedule","sessions","seeded"];
+let syncBackend=null; /* registered by the Firebase module script once the CDN loads */
+let syncUploadTimer=null,suppressSync=false;
+const syncState={user:null,status:"signed-out",message:"",lastSyncedAt:0,ready:false,paused:false,reconciledUid:null};
+let syncReconcilePromise=null; /* in-flight reconcileSync(), so the signup step can wait for it */
+let signupSyncActive=false,signupSyncEntered=false,signupSyncBusy=false;
+function loadSyncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}}catch(e){return{}}}
+function saveSyncMeta(patch){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify({...loadSyncMeta(),...patch}))}catch(e){}}
+/* The exact snapshot that may leave the device: student fields + theme only. */
+function syncSnapshot(state){
+  const src=state||S,out={};
+  for(const f of SYNC_FIELDS)out[f]=src[f]===undefined?structuredClone(DEFAULTS[f]):src[f];
+  out.settings={theme:src.settings&&src.settings.theme==="light"?"light":"dark"};
+  return JSON.parse(JSON.stringify(out));
+}
+const STARTER_TASK_TEXTS=["راجع درس قديم من المتراكم","ذاكر درس جديد من منهجك","احفظ ٥ كلمات إنجليزي جديدة"];
+/* "Meaningful" = real study data, beyond a fresh profile + starter tasks,
+   so a brand-new device silently adopts the account data instead of prompting. */
+function syncMeaningful(snap){
+  if(!snap)return false;
+  const nonEmpty=a=>Array.isArray(a)&&a.length>0;
+  if(nonEmpty(snap.backlog)||nonEmpty(snap.words)||nonEmpty(snap.laws)||nonEmpty(snap.mistakes)||
+     nonEmpty(snap.scores)||nonEmpty(snap.done)||nonEmpty(snap.schedule)||nonEmpty(snap.sessions))return true;
+  if(snap.seen&&Object.values(snap.seen).some(v=>Array.isArray(v)&&v.length))return true;
+  if(nonEmpty(snap.tasks)&&snap.tasks.some(t=>t.done||!STARTER_TASK_TEXTS.includes(t.text)))return true;
+  return false;
+}
+/* First sign-in on a device: prompt when both sides hold differing real data.
+   Once this device has synced with this account: last-write-wins by updatedAt.
+   Returns "upload" | "use-cloud" | "prompt" | "same" | "none". */
+function syncDecide(localSnap,cloudSnap,opts){
+  opts=opts||{};
+  if(!cloudSnap)return localSnap&&localSnap.profile?"upload":"none";
+  if(JSON.stringify(localSnap)===JSON.stringify(cloudSnap))return "same";
+  if(!syncMeaningful(localSnap))return "use-cloud";
+  if(opts.previouslySynced){
+    if((opts.cloudUpdatedAt||0)>(opts.localUpdatedAt||0))return "use-cloud";
+    if((opts.localUpdatedAt||0)>(opts.cloudUpdatedAt||0))return "upload";
+  }
+  return "prompt";
+}
+function applyCloudSnapshot(snap,cloudUpdatedAt){
+  const keepKeys={gemini:S.settings.gemini,groq:S.settings.groq}; /* keys stay on this device */
+  suppressSync=true;
+  S={...structuredClone(DEFAULTS),...snap,
+     settings:{...DEFAULTS.settings,theme:(snap.settings&&snap.settings.theme)==="light"?"light":"dark",...keepKeys}};
+  if(!Array.isArray(S.schedule))S.schedule=[];
+  try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}
+  suppressSync=false;
+  saveSyncMeta({uid:syncState.user?syncState.user.uid:null,updatedAt:cloudUpdatedAt||Date.now(),lastSyncedAt:Date.now(),paused:false});
+  syncState.lastSyncedAt=Date.now();
+  CURR=null;signupDraft=null;applyTheme();
+}
+function syncErrorMessage(e){
+  const code=(e&&e.code)||"";
+  if(code.includes("unauthorized-domain"))return "النطاق اللي فاتح منه البرنامج مش مضاف في إعدادات Firebase، فتسجيل الدخول واقف دلوقتي. جرّب من موقع مذاكرتي الرسمي، أو كلّم الدعم الفني.";
+  if(code.includes("popup-closed")||code.includes("cancelled-popup"))return "اتقفلت نافذة تسجيل الدخول قبل ما تكمّل — جرّب تاني وقت ما تحب.";
+  if(code.includes("network")||code.includes("unavailable"))return "مفيش نت أو الخدمة مش واصلة دلوقتي — بياناتك على الجهاز زي ما هي، والمزامنة هتكمّل لما النت يرجع.";
+  if(code.includes("permission-denied"))return "الحساب مش مسموح له يوصل لبياناته في السحابة دلوقتي — كلّم الدعم الفني.";
+  if(code.includes("invalid-argument")||code.includes("resource-exhausted"))return "حجم البيانات أكبر من اللي السحابة بتقبله — امسح حاجات قديمة وحاول تاني.";
+  return "حصلت مشكلة في المزامنة — بياناتك على الجهاز زي ما هي، جرّب تاني كمان شوية.";
+}
+function syncStatusText(){
+  if(syncState.status==="synced"){
+    if(syncState.message)return syncState.message;
+    const t=syncState.lastSyncedAt?new Intl.DateTimeFormat("ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}).format(new Date(syncState.lastSyncedAt)):"";
+    return "متزامن ✅"+(t?" آخر مزامنة: "+t:"");
+  }
+  if(syncState.message)return syncState.message;
+  return "مش مسجل دخول — البرنامج شغال على الجهاز ده بس.";
+}
+function setSyncStatus(status,message){
+  syncState.status=status;syncState.message=message||"";refreshSyncCard();
+}
+function refreshSyncCard(){
+  const el=$("#account-sync-card");
+  if(el){el.innerHTML=syncCardHTML();bindSyncCard()}
+}
+const GOOGLE_G='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+function syncCardHTML(){
+  const u=syncState.user;
+  const dotCls=syncState.status==="synced"?"ok":syncState.status==="error"?"err":
+    (syncState.status==="loading"||syncState.status==="syncing"||syncState.status==="choice")?"busy":"";
+  const statusLine='<div class="row" style="margin:12px 0"><span class="sync-dot '+dotCls+'"></span>'
+    +'<span class="muted small" style="line-height:1.9">'+esc(syncStatusText())+"</span></div>";
+  const note='<p class="muted small" style="line-height:1.95;margin-top:0">سجّل بحساب جوجل عشان مهامك ومتراكمك وكلماتك وقوانينك وأخطائك ودرجاتك ومواعيد دروسك وتقدمك يبقوا معاك على أي جهاز. '
+    +'اللي <b>مش</b> بيترفع أبداً: مفاتيح Gemini وGroq (بتفضل على الجهاز ده بس)، وصور الدروس والتسجيلات الصوتية (دي كمان على الجهاز بس).</p>';
+  if(!u){
+    return '<h2>☁️ الحساب والمزامنة</h2>'+note
+      +'<button class="btn google-btn press" id="sync-signin">'+GOOGLE_G+'تسجيل الدخول بجوجل</button>'
+      +(syncState.status==="signed-out"?"":statusLine)
+      +'<p class="small faint" style="line-height:1.9;margin:12px 0 0">اختياري تماماً — من غير تسجيل دخول البرنامج شغال عادي على جهازك، حتى من غير نت.</p>';
+  }
+  const busy=syncState.status==="loading"||syncState.status==="syncing"||syncState.status==="choice";
+  return '<h2>☁️ الحساب والمزامنة</h2>'+note
+    +'<p style="line-height:1.95;margin:0"><b>'+esc(u.name||"حساب جوجل")+'</b>'
+    +(u.email?'<br><span class="muted small ltr">'+esc(u.email)+"</span>":"")+"</p>"
+    +statusLine
+    +'<div class="row"><button class="btn sm press" id="sync-now" '+(busy?"disabled":"")+'>🔄 مزامنة دلوقتي</button>'
+    +'<button class="btn ghost sm press" id="sync-signout" '+(busy?"disabled":"")+'>تسجيل الخروج</button></div>'
+    +'<div class="row" style="margin-top:12px"><button class="btn ghost sm press" id="sync-delete" '+(busy?"disabled":"")+' style="color:var(--red)">🗑️ امسح بياناتي من السحابة</button></div>';
+}
+function bindSyncCard(){
+  const si=$("#sync-signin");if(si)si.onclick=signInSync;
+  const now=$("#sync-now");if(now)now.onclick=manualSync;
+  const so=$("#sync-signout");if(so)so.onclick=signOutSync;
+  const del=$("#sync-delete");if(del)del.onclick=deleteCloudData;
+}
+async function signInSync(){
+  if(!syncBackend){setSyncStatus("error","خدمة تسجيل الدخول مش متاحة دلوقتي — اتأكد إن النت شغال وحاول تاني.");return}
+  setSyncStatus("loading","بنفتح تسجيل دخول جوجل…");
+  try{await syncBackend.signIn()} /* onAuthStateChanged takes it from here */
+  catch(e){setSyncStatus("error",syncErrorMessage(e))}
+}
+async function signOutSync(){
+  if(!syncBackend)return;
+  clearTimeout(syncUploadTimer);
+  try{await syncBackend.signOut()}catch(e){}
+  toast("خرجت من الحساب — بياناتك على الجهاز زي ما هي 👋");
+}
+async function uploadSyncNow(){
+  const user=syncState.user;
+  if(!user||!syncBackend||syncState.paused)return false;
+  const snapshot=syncSnapshot(),ts=Date.now();
+  setSyncStatus("syncing","بنرفع بياناتك للحساب…");
+  try{
+    await syncBackend.upload(user.uid,snapshot,ts);
+    if(!syncState.user||syncState.user.uid!==user.uid)return false;
+    saveSyncMeta({uid:user.uid,updatedAt:ts,lastSyncedAt:ts,paused:false});
+    syncState.lastSyncedAt=ts;
+    setSyncStatus("synced");
+    return true;
+  }catch(e){setSyncStatus("error",syncErrorMessage(e));return false}
+}
+function scheduleSyncUpload(){
+  if(suppressSync||!syncState.user||!syncState.ready||syncState.paused)return;
+  clearTimeout(syncUploadTimer);
+  syncUploadTimer=setTimeout(()=>{uploadSyncNow()},1500); /* debounce bursts of save() */
+}
+function syncSummaryHTML(title,snap){
+  const n=a=>Array.isArray(a)?a.length:0;
+  return '<div class="box"><b>'+esc(title)+"</b>"
+    +(snap&&snap.profile?esc(snap.profile.name||"")+"<br>":"")
+    +'<span class="muted small">مهام '+n(snap&&snap.tasks)+" • متراكم "+n(snap&&snap.backlog)
+    +" • كلمات "+n(snap&&snap.words)+" • درجات "+n(snap&&snap.scores)
+    +" • أخطاء "+n(snap&&snap.mistakes)+"</span></div>";
+}
+function showSyncChoiceModal(cloudSnap,localSnap){
+  return new Promise(resolve=>{
+    const z=$("#sync-modal-zone");
+    z.innerHTML='<div class="modal-overlay" role="dialog" aria-modal="true" aria-label="اختيار بيانات المزامنة">'
+      +'<div class="modal-card glass rise"><h2>☁️ لقينا بيانات في مكانين</h2>'
+      +'<p class="muted" style="line-height:1.95;margin:0">حسابك عليه بيانات محفوظة، والجهاز ده عليه بيانات مختلفة. اختار اللي هنكمل بيه — التانية هتتستبدل.</p>'
+      +'<div class="sync-compare">'+syncSummaryHTML("📱 بيانات الجهاز ده",localSnap)
+      +syncSummaryHTML("☁️ بيانات الحساب",cloudSnap)+"</div>"
+      +'<div class="stack" style="gap:11px">'
+      +'<button class="btn block press" id="sync-use-cloud">استخدم بيانات الحساب</button>'
+      +'<button class="btn ghost block press" id="sync-use-local">ارفع بيانات الجهاز ده</button>'
+      +'<button class="btn ghost block press" id="sync-choice-later">مش دلوقتي — وقّف المزامنة</button></div>'
+      +'<p class="small faint" style="line-height:1.9;margin:14px 0 0">مفاتيح الذكاء الاصطناعي والصور والتسجيلات مش بتتزامن أصلاً وبتفضل على الجهاز ده مهما اخترت.</p>'
+      +"</div></div>";
+    const done=v=>{z.innerHTML="";resolve(v)};
+    $("#sync-use-cloud").onclick=()=>done("cloud");
+    $("#sync-use-local").onclick=()=>done("local");
+    $("#sync-choice-later").onclick=()=>done("later");
+  });
+}
+async function reconcileSync(){
+  const user=syncState.user;
+  if(!user||!syncBackend)return;
+  if(syncState.reconciledUid===user.uid&&syncState.ready)return;
+  const meta=loadSyncMeta();
+  if(meta.paused&&meta.uid===user.uid){
+    syncState.paused=true;syncState.ready=true;syncState.reconciledUid=user.uid;
+    setSyncStatus("paused","المزامنة واقفة باختيارك — دوس «مزامنة دلوقتي» لو عايز ترجعها.");
+    return;
+  }
+  setSyncStatus("loading","بنراجع بيانات حسابك…");
+  let cloud;
+  try{cloud=await syncBackend.fetchCloud(user.uid)}
+  catch(e){setSyncStatus("error",syncErrorMessage(e));return} /* manual sync retries */
+  if(!syncState.user||syncState.user.uid!==user.uid)return;
+  const localSnap=syncSnapshot(),cloudSnap=cloud?cloud.snapshot:null;
+  const decision=syncDecide(localSnap,cloudSnap,{
+    previouslySynced:meta.uid===user.uid&&!!meta.lastSyncedAt,
+    localUpdatedAt:meta.updatedAt||0,cloudUpdatedAt:cloud?cloud.updatedAt:0});
+  if(decision==="prompt"){
+    setSyncStatus("choice","لقينا بيانات على الحساب وبيانات على الجهاز ده — اختار اللي نكمل بيه.");
+    const choice=await showSyncChoiceModal(cloudSnap,localSnap);
+    if(!syncState.user||syncState.user.uid!==user.uid)return;
+    syncState.ready=true;syncState.reconciledUid=user.uid;
+    if(choice==="later"){
+      syncState.paused=true;saveSyncMeta({uid:user.uid,paused:true});
+      setSyncStatus("paused","المزامنة واقفة — بيانات الجهاز والحساب زي ما هما. دوس «مزامنة دلوقتي» وقت ما تحب تختار.");
+      return;
+    }
+    if(choice==="cloud"){
+      applyCloudSnapshot(cloudSnap,cloud.updatedAt);
+      setSyncStatus("synced","جبنا بيانات حسابك على الجهاز ده ✅");
+      toast("اتزامنت بيانات حسابك ☁️");render();return;
+    }
+    await uploadSyncNow();return;
+  }
+  syncState.ready=true;syncState.reconciledUid=user.uid;
+  if(decision==="none"){
+    setSyncStatus("synced","لسه مفيش بيانات على الحساب — أول ما تبدأ مذاكرة هتتزامن لوحدها.");
+  }else if(decision==="same"){
+    saveSyncMeta({uid:user.uid,updatedAt:cloud.updatedAt,lastSyncedAt:Date.now(),paused:false});
+    syncState.lastSyncedAt=Date.now();setSyncStatus("synced");
+  }else if(decision==="use-cloud"){
+    applyCloudSnapshot(cloudSnap,cloud.updatedAt);
+    setSyncStatus("synced","جبنا بيانات حسابك على الجهاز ده ✅");
+    toast("اتزامنت بيانات حسابك ☁️");render();
+  }else{ /* upload */
+    await uploadSyncNow();
+  }
+}
+async function manualSync(){
+  const user=syncState.user;
+  if(!user||!syncBackend){toast("سجّل دخول الأول عشان تزامن ☁️");return}
+  if(syncState.paused||!syncState.ready){
+    /* resume / retry from scratch: re-check the cloud before writing anything */
+    syncState.paused=false;saveSyncMeta({paused:false});
+    syncState.ready=false;syncState.reconciledUid=null;
+    await reconcileSync();
+    return;
+  }
+  setSyncStatus("syncing","بنزامن دلوقتي…");
+  let cloud;
+  try{cloud=await syncBackend.fetchCloud(user.uid)}
+  catch(e){setSyncStatus("error",syncErrorMessage(e));return}
+  if(!syncState.user||syncState.user.uid!==user.uid)return;
+  if(!cloud){await uploadSyncNow();return}
+  const meta=loadSyncMeta();
+  if(JSON.stringify(syncSnapshot())===JSON.stringify(cloud.snapshot)){
+    saveSyncMeta({uid:user.uid,updatedAt:cloud.updatedAt,lastSyncedAt:Date.now(),paused:false});
+    syncState.lastSyncedAt=Date.now();setSyncStatus("synced");toast("متزامن خلاص ✅");return;
+  }
+  if((cloud.updatedAt||0)>(meta.updatedAt||0)){ /* last-write-wins */
+    applyCloudSnapshot(cloud.snapshot,cloud.updatedAt);
+    setSyncStatus("synced","جبنا أحدث بيانات من حسابك ✅");
+    toast("اتزامنت بيانات حسابك ☁️");render();return;
+  }
+  if(await uploadSyncNow())toast("اتزامنت بياناتك ☁️");
+}
+async function deleteCloudData(){
+  const user=syncState.user;
+  if(!user||!syncBackend)return;
+  if(!confirm("هنمسح بياناتك من السحابة بس — بيانات الجهاز ده هتفضل زي ما هي، والمزامنة هتقف لحد ما تدوس «مزامنة دلوقتي». متأكد؟"))return;
+  clearTimeout(syncUploadTimer);
+  setSyncStatus("syncing","بنمسح بياناتك من السحابة…");
+  try{
+    await syncBackend.deleteCloud(user.uid);
+    syncState.paused=true;saveSyncMeta({uid:user.uid,paused:true});
+    setSyncStatus("paused","اتمسحت بياناتك من السحابة ✅ المزامنة واقفة — دوس «مزامنة دلوقتي» لو عايز ترجع ترفع بيانات الجهاز.");
+    toast("اتمسحت بيانات السحابة 🗑️");
+  }catch(e){setSyncStatus("error",syncErrorMessage(e))}
+}
+function onSyncAuthChanged(user){
+  if(!user){
+    syncState.user=null;syncState.ready=false;syncState.paused=false;syncState.reconciledUid=null;
+    setSyncStatus("signed-out");
+    return;
+  }
+  if(syncState.user&&syncState.user.uid===user.uid&&syncState.reconciledUid===user.uid){
+    if(signupSyncActive)enterFromSignupSync();
+    return;
+  }
+  syncState.user={uid:user.uid,email:user.email||"",name:user.displayName||""};
+  const meta=loadSyncMeta();
+  syncState.lastSyncedAt=meta.uid===user.uid?(meta.lastSyncedAt||0):0;
+  refreshSyncCard();
+  syncReconcilePromise=reconcileSync();
+  /* Already signed in (persisted session) while the optional signup step is
+     showing: no need to ask — enter once the reconcile settles. */
+  if(signupSyncActive)syncReconcilePromise.then(()=>{if(signupSyncActive)enterFromSignupSync()},
+    ()=>{if(signupSyncActive)enterFromSignupSync()});
+}
+window.__mozSync={
+  registerBackend(b){syncBackend=b;refreshSyncCard();refreshSignupSyncStep()},
+  onAuthChanged:onSyncAuthChanged,
+  onAuthError(e){if(!syncState.user)setSyncStatus("error",syncErrorMessage(e))}
+};
+
 
 /* ================= profile / signup data ================= */
 const TRACKS={
@@ -562,7 +888,9 @@ function renderSignup(changing=false){
      d.system==="baccalaureate"?(!!d.track&&!!d.spec):d.system==="general"?!!d.section:false);
   h+='<button class="btn block press" id="su-go" '+(valid?"":"disabled")+">"+(changing?"احفظ وارجع":"ابدأ المذاكرة 🚀")+"</button>"
     +(changing?'<button class="btn ghost block press" id="su-cancel">إلغاء</button>':"")
-    +'<p class="small faint" style="text-align:center;margin:0">بياناتك بتتخزن على جهازك بس، ومفيش حساب ولا كلمة سر.</p>'
+    +'<p class="small faint" style="text-align:center;margin:0">'+(changing
+      ?"بياناتك بتتخزن على جهازك، وتقدر تربط حساب جوجل من الإعدادات عشان تزامنها بين أجهزتك."
+      :"بياناتك بتتخزن على جهازك، وفي الخطوة الجاية تقدر تربط حساب جوجل اختيارياً عشان تزامنها بين أجهزتك.")+"</p>"
     +"</div>"
     +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
   $("#app").innerHTML=h;
@@ -585,14 +913,102 @@ function renderSignup(changing=false){
     const changedProfile=!S.profile||S.profile.key!==p.key;
     S.profile=p;save();signupDraft=null;
     if(changedProfile)CURR=null;
-    toast("أهلاً بيك يا "+p.name+" 👋");
-    go("today");
+    /* Changing an existing profile, or already signed in: straight in.
+       A brand-new signup gets the optional Google sign-in step first. */
+    if(changing||syncState.user){
+      toast("أهلاً بيك يا "+p.name+" 👋");
+      go("today");
+      return;
+    }
+    renderSignupSyncStep();
   };
   const cancel=$("#su-cancel");if(cancel)cancel.onclick=()=>{signupDraft=null;go("settings")};
 }
 function validWithoutName(d){
   return d.grade&&(d.grade===3?!!d.section:d.grade===1?!!d.system:
     d.system==="baccalaureate"?(!!d.track&&!!d.spec):d.system==="general"?!!d.section:false);
+}
+
+/* Optional Google sign-in step: shown once, right after a new student
+   finishes the signup choices and before entering the app. «تخطي» always
+   works (local-only, exactly as before), even if the Firebase CDN never
+   loaded; signing in here reuses the same backend + reconcile as Settings,
+   which keeps its own sign-in untouched. */
+function enterFromSignupSync(){
+  if(!signupSyncActive||signupSyncEntered)return;
+  signupSyncEntered=true;signupSyncActive=false;signupSyncBusy=false;
+  if(S.profile)toast("أهلاً بيك يا "+S.profile.name+" 👋");
+  go("today");
+}
+function refreshSignupSyncStep(){
+  /* The Firebase module registered after the step was already showing:
+     clear a stale "unavailable" note so the Google button can be retried. */
+  const st=$("#su-sync-status");
+  if(st&&st.dataset.unavailable){st.textContent="";delete st.dataset.unavailable}
+}
+async function waitForSignupSync(){
+  /* signInWithPopup can resolve just before onAuthStateChanged fires, so
+     wait briefly for the user, then for the reconcile it kicked off
+     (including the choose-your-data modal, however long that takes). */
+  const deadline=Date.now()+10000;
+  while(!syncState.user&&Date.now()<deadline)
+    await new Promise(r=>setTimeout(r,100));
+  if(syncState.user&&syncReconcilePromise){
+    try{await syncReconcilePromise}catch(e){/* status already reported; enter anyway */}
+  }
+}
+function renderSignupSyncStep(){
+  signupSyncActive=true;signupSyncEntered=false;signupSyncBusy=false;
+  const firstName=S.profile?S.profile.name.split(" ")[0]:"";
+  $("#app").innerHTML='<div class="signup-wrap"><div class="signup-hero rise"><div class="logo">📖</div><h1>مذاكرتي</h1>'
+    +'<p class="lede" style="margin:0">خلاص يا '+esc(firstName)+'، منهجك جاهز 🎉 خطوة أخيرة اختيارية قبل ما تدخل:</p></div>'
+    +'<div class="card glass stack rise rise2 signup-sync">'
+    +'<div class="sync-ico" aria-hidden="true">☁️</div>'
+    +"<h2>عايز بياناتك معاك على كل أجهزتك؟</h2>"
+    +'<p class="reason">سجّل دخولك بجوجل عشان بياناتك تتزامن مع الأجهزة اللي هتسجل فيها — مهامك ومتراكمك وكلماتك وتقدمك يفضلوا معاك على الموبايل والكمبيوتر وأي جهاز تاني.</p>'
+    +'<p class="sync-status small" id="su-sync-status" role="status" aria-live="polite"></p>'
+    +'<button type="button" class="btn google-btn block press" id="su-sync-google">'+GOOGLE_G+"تسجيل الدخول باستخدام جوجل</button>"
+    +'<button type="button" class="btn ghost block press" id="su-sync-skip">تخطي</button>'
+    +'<p class="small faint" style="margin:0;line-height:1.9">اختياري تماماً — لو تخطيت هتدخل على طول وبياناتك هتفضل على الجهاز ده بس، وتقدر تسجّل بعدين في أي وقت من الإعدادات.</p>'
+    +"</div>"
+    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
+  window.scrollTo({top:0});
+  const status=$("#su-sync-status"),googleBtn=$("#su-sync-google"),skipBtn=$("#su-sync-skip");
+  /* Skip is never disabled: it is the way in if sign-in is unavailable,
+     unwanted, or just taking too long. Sync, if already started, carries
+     on in the background exactly as it would from Settings. */
+  skipBtn.onclick=()=>enterFromSignupSync();
+  googleBtn.onclick=async()=>{
+    if(signupSyncBusy)return;
+    if(!syncBackend){
+      status.dataset.unavailable="1";
+      status.textContent="خدمة تسجيل الدخول مش متاحة دلوقتي — اتأكد إن النت شغال وحاول تاني، أو دوس «تخطي» وادخل على طول.";
+      return;
+    }
+    signupSyncBusy=true;
+    googleBtn.disabled=true;
+    googleBtn.innerHTML=GOOGLE_G+"بنفتح تسجيل دخول جوجل…";
+    delete status.dataset.unavailable;
+    status.textContent="";
+    setSyncStatus("loading","بنفتح تسجيل دخول جوجل…");
+    try{
+      await syncBackend.signIn(); /* popup; redirect fallback navigates away and reconcile runs on return */
+      if(signupSyncEntered)return;
+      googleBtn.innerHTML=GOOGLE_G+"بنزامن بياناتك…";
+      status.textContent="تمام، سجلت دخولك ✅ بنراجع بيانات حسابك وبندخّلك…";
+      await waitForSignupSync();
+      enterFromSignupSync();
+    }catch(e){
+      /* Popup closed / blocked / offline: stay on the step so he can retry
+         or skip; nothing about the local profile changes. */
+      signupSyncBusy=false;
+      setSyncStatus("error",syncErrorMessage(e));
+      if(signupSyncEntered)return;
+      googleBtn.disabled=false;
+      googleBtn.innerHTML=GOOGLE_G+"تسجيل الدخول باستخدام جوجل";
+      status.textContent=syncErrorMessage(e);
+    }
+  };
 }
 
 /* ================= today ================= */
@@ -1162,8 +1578,9 @@ async function viewProgress(view){
 /* ================= settings ================= */
 function viewSettings(view){
   view.innerHTML='<h1 class="page rise">⚙️ الإعدادات</h1>'
-    +'<p class="lede rise">كل حاجة هنا بتتخزن على جهازك بس.</p>'
+    +'<p class="lede rise">بياناتك على جهازك، والمزامنة السحابية اختيارية من قسم «الحساب والمزامنة».</p>'
     +'<div class="grid settings-grid">'
+    +'<section class="card glass rise" id="account-sync-card">'+syncCardHTML()+'</section>'
     +'<section class="card glass rise"><h2>👤 حسابي</h2>'
     +'<p class="muted" style="line-height:1.95"><b style="color:var(--text)">'+esc(S.profile.name)+"</b><br>"+esc(profileLabel(S.profile))+"</p>"
     +'<button class="btn ghost press" id="change-profile">غيّر السنة / الشعبة</button>'
@@ -1172,7 +1589,7 @@ function viewSettings(view){
     +'<button class="chip press '+(S.settings.theme==="light"?"on":"")+'" data-theme-set="light">☀️ نهاري</button></div>'
     +'<p class="small faint" style="line-height:1.9;margin-top:16px">ملحوظة: الإشعارات وودجت الشاشة الرئيسية موجودين في تطبيق الأندرويد بس، مش في نسخة المتصفح.</p></section>'
     +'<section class="card glass rise rise2"><h2>🤖 تصحيح المقالي بالذكاء الاصطناعي</h2>'
-    +'<p class="muted small" style="line-height:1.95;margin-top:0">حط مفتاحك المجاني انت — بيتحفظ على جهازك بس ومش بيتبعت لأي حد غير خدمة الذكاء الاصطناعي وقت التصحيح. من غير مفتاح، التصحيح بالكلمات المفتاحية شغال عادي.</p>'
+    +'<p class="muted small" style="line-height:1.95;margin-top:0">حط مفتاحك المجاني انت — بيتحفظ على جهازك بس، ومش بيترفع في المزامنة السحابية أبداً، ومش بيتبعت لأي حد غير خدمة الذكاء الاصطناعي وقت التصحيح. من غير مفتاح، التصحيح بالكلمات المفتاحية شغال عادي.</p>'
     +'<div class="field"><label for="key-gemini">مفتاح Gemini (الأساسي)</label>'
     +'<input class="input" id="key-gemini" type="password" dir="ltr" placeholder="AIza…" value="'+esc(S.settings.gemini)+'" autocomplete="off"></div>'
     +'<div class="field"><label for="key-groq">مفتاح Groq (الاحتياطي)</label>'
@@ -1191,6 +1608,7 @@ function viewSettings(view){
     +'<p class="muted small" style="line-height:1.95">يمسح كل حاجة: مهامك ومتراكمك وكلماتك ودرجاتك وأخطائك، وتبدأ من الأول.</p>'
     +'<button class="btn danger press" id="reset-data">امسح كل بياناتي</button></section>'
     +"</div>";
+  bindSyncCard();
   $("#change-profile").onclick=()=>{signupDraft=null;renderSignup(true)};
   $$("[data-theme-set]").forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.themeSet;save();applyTheme();render()});
   $("#keys-save").onclick=()=>{S.settings.gemini=$("#key-gemini").value.trim();
@@ -1210,6 +1628,7 @@ function viewSettings(view){
     if(!confirm("متأكد؟ كل بياناتك هتتمسح ومش هترجع."))return;
     if(!confirm("آخر تأكيد: نمسح كل حاجة ونبدأ من الصفر؟"))return;
     localStorage.removeItem(LS_KEY);S=structuredClone(DEFAULTS);CURR=null;signupDraft=null;
+    if(syncState.user){syncState.paused=true;saveSyncMeta({uid:syncState.user.uid,paused:true})}
     toast("اتمسح كل حاجة — بداية جديدة 🌱");render()};
 }
 function exportBackup(){
@@ -1590,6 +2009,56 @@ function renderMistakeExam(){
 /* ================= init ================= */
 applyTheme();
 render();
+</script>
+<script type="module">
+/* Firebase (Google sign-in + Firestore sync). Loaded from the gstatic CDN;
+   if it cannot load (offline / blocked) the app simply keeps working locally. */
+import {initializeApp} from "firebase/app";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut} from "firebase/auth";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc} from "firebase/firestore";
+try{
+  const app=initializeApp({
+    apiKey:"AIzaSyCQaw-S8bExhQQmBIAhqNd0ewjBID9uHKw",
+    authDomain:"mozakrty-ee258.firebaseapp.com",
+    projectId:"mozakrty-ee258",
+    storageBucket:"mozakrty-ee258.firebasestorage.app",
+    messagingSenderId:"94723297482",
+    appId:"1:94723297482:web:4449f404e39a283a8b2433"
+  });
+  const auth=getAuth(app);
+  auth.languageCode="ar";
+  const db=getFirestore(app);
+  const provider=new GoogleAuthProvider();
+  const backend={
+    async signIn(){
+      try{await signInWithPopup(auth,provider)}
+      catch(e){
+        if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")){
+          await signInWithRedirect(auth,provider);return;
+        }
+        throw e;
+      }
+    },
+    signOut:()=>signOut(auth),
+    async fetchCloud(uid){
+      const snap=await getDoc(doc(db,"users",uid));
+      if(!snap.exists())return null;
+      const d=snap.data()||{};
+      let parsed=null;
+      try{parsed=typeof d.state==="string"?JSON.parse(d.state):d.state}catch(e){parsed=null}
+      if(!parsed||typeof parsed!=="object")return null;
+      return {snapshot:parsed,updatedAt:typeof d.updatedAt==="number"?d.updatedAt:0};
+    },
+    upload:(uid,snapshot,updatedAt)=>setDoc(doc(db,"users",uid),
+      {state:JSON.stringify(snapshot),updatedAt:updatedAt,schema:1}),
+    deleteCloud:uid=>deleteDoc(doc(db,"users",uid))
+  };
+  if(window.__mozSync){
+    window.__mozSync.registerBackend(backend);
+    getRedirectResult(auth).catch(e=>window.__mozSync.onAuthError(e));
+    onAuthStateChanged(auth,user=>window.__mozSync.onAuthChanged(user));
+  }
+}catch(e){/* keep working locally without sync */}
 </script>
 <script data-goatcounter="https://mozakrty.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>

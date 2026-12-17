@@ -128,7 +128,11 @@ html[data-theme="light"] .badge.training{color:#0369a1}
 .progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#818cf8,#e879f9);box-shadow:0 0 14px rgba(129,140,248,.7);transition:width .6s cubic-bezier(.22,1.2,.36,1)}
 .check{width:30px;height:30px;flex:none;border-radius:50%;border:2px solid var(--border);background:var(--input);
   display:grid;place-items:center;font-size:16px;color:#fff;padding:0}
-.check.done{background:linear-gradient(160deg,#4ade80,#16a34a);border-color:rgba(255,255,255,.5);box-shadow:0 8px 18px rgba(22,163,74,.45)}
+.check.done{background:linear-gradient(160deg,#4ade80,#16a34a);border-color:rgba(255,255,255,.5);box-shadow:0 8px 18px rgba(22,163,74,.45);animation:checkPop .42s cubic-bezier(.34,1.8,.5,1)}
+@keyframes checkPop{0%{transform:scale(.7)}55%{transform:scale(1.22)}100%{transform:scale(1)}}
+.plan-item{cursor:pointer;border-radius:14px;padding-inline:10px;margin-inline:-6px;transition:background .2s}
+.plan-item:hover{background:rgba(127,160,255,.08)}
+.plan-item:active{transform:scale(.985)}
 .list-item{display:flex;gap:12px;align-items:center;padding:13px 4px;border-top:1px solid var(--border-soft)}
 .list-item:first-of-type{border-top:0}
 .list-item .txt{flex:1;min-width:0;line-height:1.75;font-weight:600}
@@ -350,10 +354,10 @@ function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><sp
 /* ================= state ================= */
 const LS_KEY="mozakrty-web-v1";
 const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],schedule:[],
-  sessions:[],seeded:false,settings:{theme:"dark",gemini:"",groq:"",examDate:"",moasserSeeded:false}};
+  sessions:[],seeded:false,energyDone:[],settings:{theme:"dark",gemini:"",groq:"",examDate:"",moasserSeeded:false}};
 let S=loadState();
 function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
-  const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];return st}
+  const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];if(!Array.isArray(st.energyDone))st.energyDone=[];return st}
   catch(e){return structuredClone(DEFAULTS)}}
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
   if(!suppressSync){saveSyncMeta({updatedAt:Date.now()});scheduleSyncUpload()}}
@@ -371,7 +375,7 @@ function seedStarterTasks(){if(S.seeded)return;S.seeded=true;const t=todayKey();
    settings.gemini / settings.groq API keys are NEVER uploaded, and lesson
    photos / voice recordings live in IndexedDB (not in S) so they never sync. */
 const SYNC_META_KEY="mozakrty-web-sync-v1";
-const SYNC_FIELDS=["profile","tasks","backlog","words","laws","mistakes","scores","seen","done","schedule","sessions","seeded"];
+const SYNC_FIELDS=["profile","tasks","backlog","words","laws","mistakes","scores","seen","done","schedule","sessions","seeded","energyDone"];
 let syncBackend=null; /* registered by the Firebase module script once the CDN loads */
 let syncUploadTimer=null,suppressSync=false;
 const syncState={user:null,status:"signed-out",message:"",lastSyncedAt:0,ready:false,paused:false,reconciledUid:null};
@@ -417,7 +421,7 @@ function applyCloudSnapshot(snap,cloudUpdatedAt){
   suppressSync=true;
   S={...structuredClone(DEFAULTS),...snap,
      settings:{...DEFAULTS.settings,theme:(snap.settings&&snap.settings.theme)==="light"?"light":"dark",examDate:(snap.settings&&snap.settings.examDate)||"",moasserSeeded:!!(snap.settings&&snap.settings.moasserSeeded),...keepKeys}};
-  if(!Array.isArray(S.schedule))S.schedule=[];
+  if(!Array.isArray(S.schedule))S.schedule=[];if(!Array.isArray(S.energyDone))S.energyDone=[];
   try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}
   suppressSync=false;
   saveSyncMeta({uid:syncState.user?syncState.user.uid:null,updatedAt:cloudUpdatedAt||Date.now(),lastSyncedAt:Date.now(),paused:false});
@@ -1241,14 +1245,14 @@ function composeSession(curr){
     const named=l=>openBacklog.some(b=>b.lesson===l)||S.tasks.some(t=>!t.done&&(t.text||"").includes(l));
     if(level!=="low"){
       const nl=flat.find(x=>!isDone(x));
-      if(nl&&!named(nl.lesson))addCand({key:"lesson:"+subj.id+"|"+nl.lesson,icon:"📚",cat:"new",
+      if(nl&&!named(nl.lesson))addCand({key:"lesson:"+subj.id+"|"+nl.unit+"|"+nl.lesson,icon:"📚",cat:"new",
         text:"ذاكر درس جديد: "+nl.lesson+" ("+subj.name+")",subject:subj.id,
         desired:level==="high"?Math.min(40,Math.max(12,frac(.36))):15,
         expandCap:level==="high"?Math.max(15,frac(.5)):15,min:10,priority:4,order:si});
     }
     const doneFlat=flat.filter(isDone);
     const ol=doneFlat.length?doneFlat[doneFlat.length-1]:flat[0];
-    if(ol&&!named(ol.lesson))addCand({key:"review:"+subj.id+"|"+ol.lesson,icon:"🔁",cat:"old",
+    if(ol&&!named(ol.lesson))addCand({key:"review:"+subj.id+"|"+ol.unit+"|"+ol.lesson,icon:"🔁",cat:"old",
       text:"راجع درس قديم: "+ol.lesson+" ("+subj.name+")",subject:subj.id,
       desired:level==="high"?Math.min(20,Math.max(10,frac(.25)))
         :level==="low"?12:Math.min(20,Math.max(10,frac(.38))),
@@ -1293,26 +1297,48 @@ function composeSession(curr){
     const grow=Math.min(remaining,p.c.expandCap-p.alloc);
     if(grow>0){p.alloc+=grow;remaining-=grow}
   }
-  let items=picked.map(({c,alloc})=>({icon:c.icon,kind:c.key.split(":")[0],cat:c.cat,
+  let items=picked.map(({c,alloc})=>({key:c.key,icon:c.icon,kind:c.key.split(":")[0],cat:c.cat,
     text:(c.countTitle?c.text.replace("{n}",Math.min(alloc,c.countAvail||alloc)):c.text)
       +(c.cat==="new"&&alloc<40?" — جزء منه النهارده":"")
       +(c.cat==="old"&&alloc<20&&c.key!=="mistakes"?" — مراجعة سريعة":""),
     mins:alloc}));
-  if(!items.length)items=[{icon:level==="low"?"🌙":"📚",kind:"fallback",cat:"old",
+  if(!items.length)items=[{key:"fallback",icon:level==="low"?"🌙":"📚",kind:"fallback",cat:"old",
     text:level==="low"?"يوم خفيف: راجع مهامك وارتاح، بكرة نكمل"
       :"افتح درس جديد من «الدروس» وحل امتحان اختيارات ٢٠ سؤال",mins:target}];
-  return{level,minutes,items,done:items.map(()=>false)};
+  return{level,minutes,items,done:items.map(it=>energyItemDone(it))};
+}
+/* Checked-off session items persist in S.energyDone as
+   "<epochDay>|<itemKey>" — same field/format as Android, so a check
+   syncs between app and site. Task items toggle the real task too. */
+function energyDoneEntry(it){return epochDayOfKey(todayKey())+"|"+(it.key||it.text)}
+function energyItemDone(it){
+  if((S.energyDone||[]).includes(energyDoneEntry(it)))return true;
+  if(it.kind==="task"){const t=S.tasks.find(x=>"task:"+x.id===it.key);if(t&&t.done)return true}
+  if(it.kind==="backlog"){const b=S.backlog.find(x=>"backlog:"+x.id===it.key);if(b&&b.done)return true}
+  return false;
+}
+function toggleEnergyItem(it){
+  const entry=energyDoneEntry(it),nowDone=!energyItemDone(it),todayE=epochDayOfKey(todayKey());
+  S.energyDone=(S.energyDone||[]).filter(e=>(parseInt(e,10)||0)>=todayE-30&&e!==entry);
+  if(nowDone)S.energyDone.push(entry);
+  if(it.kind==="task"){const t=S.tasks.find(x=>"task:"+x.id===it.key);if(t)t.done=nowDone}
+  if(it.kind==="backlog"){const b=S.backlog.find(x=>"backlog:"+x.id===it.key);if(b)b.done=nowDone}
+  save();
 }
 function energyPlanHTML(){
   const p=energy.plan;
   const total=p.items.reduce((a,it)=>a+it.mins,0);
   return '<div style="margin-top:16px"><h3>جلستك ('+p.items.length+' مهام • ≈'+total+' من '+p.minutes+' دقيقة)</h3>'
-    +p.items.map((it,i)=>'<div class="list-item"><button class="check press '+(p.done[i]?"done":"")+'" data-plan="'+i+'">'+(p.done[i]?"✓":"")+'</button>'
-      +'<div class="txt '+(p.done[i]?"done":"")+'">'+it.icon+" "+esc(it.text)+'</div><span class="badge num">'+it.mins+" د</span></div>").join("")
+    +'<p class="muted small" style="margin:0 0 6px">دوس على أي مهمة عشان تعلّم عليها إنها خلصت ✓</p>'
+    +p.items.map((it,i)=>{const done=energyItemDone(it);
+      return '<div class="list-item plan-item press" data-plan="'+i+'" role="button" aria-pressed="'+done+'">'
+      +'<button class="check '+(done?"done":"")+'" aria-label="خلصت">'+(done?"✓":"")+'</button>'
+      +'<div class="txt '+(done?"done":"")+'">'+it.icon+" "+esc(it.text)+'</div><span class="badge num">'+it.mins+" د</span></div>"}).join("")
     +'<button class="btn green block press" id="energy-done" style="margin-top:12px">خلصت الجلسة 🎉</button></div>';
 }
 function bindEnergyPlan(){
-  $$("[data-plan]").forEach(b=>b.onclick=()=>{const i=+b.dataset.plan;energy.plan.done[i]=!energy.plan.done[i];render()});
+  $$("[data-plan]").forEach(b=>b.onclick=()=>{const it=energy.plan.items[+b.dataset.plan];
+    if(it){toggleEnergyItem(it);render()}});
   const d=$("#energy-done");
   if(d)d.onclick=()=>{logSession(energy.plan.items.reduce((a,it)=>a+it.mins,0));energy.plan=null;toast("عاش يا بطل! اتسجلت جلستك في تقدمك 🎉");render()};
 }

@@ -13,6 +13,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
+  color-scheme:dark;--option-bg:#101a3d;--option-text:#eef2ff;
   --bg:#060b1c;--text:#eef2ff;--muted:#9fb0d8;--faint:#7288b5;
   --glass:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(255,255,255,.07));
   --glass-solid:rgba(16,25,54,.72);--border:rgba(255,255,255,.16);--border-soft:rgba(255,255,255,.09);
@@ -21,6 +22,7 @@
   --radius:24px;--nav-h:74px;
 }
 html[data-theme="light"]{
+  color-scheme:light;--option-bg:#ffffff;--option-text:#14204a;
   --bg:#eef3ff;--text:#14204a;--muted:#4c5d8f;--faint:#7183ad;
   --glass:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.5) 55%,rgba(255,255,255,.66));
   --glass-solid:rgba(255,255,255,.82);--border:rgba(70,100,190,.22);--border-soft:rgba(70,100,190,.14);
@@ -110,6 +112,14 @@ h1.page{font-size:clamp(27px,6vw,38px);font-weight:900;margin:4px 0 4px}
   background:var(--input);font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 textarea.input{min-height:110px;resize:vertical;line-height:1.9}
 .input::placeholder{color:var(--faint)}
+select.input{appearance:none;-webkit-appearance:none;cursor:pointer;color:var(--text);
+  background-color:var(--option-bg);
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:left 20px center,left 13px center;background-size:7px 7px;background-repeat:no-repeat;
+  padding-inline-end:16px;padding-inline-start:42px}
+select.input option,select.input optgroup{background-color:var(--option-bg);color:var(--option-text);font-weight:700}
+select.input option:checked{background-color:#1d6ff2;color:#fff}
+input[type="date"].input,input[type="time"].input{color-scheme:inherit}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row .grow{flex:1;min-width:0}
 .grid{display:grid;gap:16px}
@@ -1871,6 +1881,7 @@ function viewSubject(view,subjectId){
     +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
     +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
       +(u.term?'<span class="badge">'+esc(u.term)+"</span>":"")+"</div>"
+      +((u.lessons||[]).length?"":'<div class="muted small">دروسها قريباً</div>')
       +(u.lessons||[]).map(l=>{const done=S.done.includes(lessonKey(s.id,u.name,l.t));
         return '<button class="lesson-row press '+(done?"done-l":"")+'" data-open-lesson data-sid="'+esc(s.id)
         +'" data-unit="'+esc(u.name)+'" data-lesson="'+esc(l.t)+'">'

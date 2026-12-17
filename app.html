@@ -1078,7 +1078,7 @@ async function viewToday(view){
     +examCountdownHTML()
     /* energy */
     +'<section class="card glass rise rise2"><h2>🔋 على قد طاقتي</h2>'
-    +'<p class="muted small" style="margin-top:0">قولنا طاقتك ووقتك، ونركّب لك جلسة على قدك من المتراكم وأخطائك وكلماتك وقوانينك.</p>'
+    +'<p class="muted small" style="margin-top:0">قولنا طاقتك ووقتك، ونركّب لك جلسة على قدك من الجديد والقديم مع بعض: درس جديد ومتراكم وأخطاء وكلمات وقوانين.</p>'
     +'<div class="energy-grid">'
     +[["high","💪 فايق"],["mid","😐 نص نص"],["low","😴 تعبان"]].map(([k,l])=>
       '<button class="opt press '+(energy.level===k?"on":"")+'" data-energy="'+k+'">'+l+"</button>").join("")
@@ -1125,9 +1125,9 @@ async function viewToday(view){
     S.tasks.push({id:uid(),text:v,done:false,date:t,kind:"custom"});save();render()};
   const tsa=$("#today-sched-add");if(tsa)tsa.onclick=()=>{schedEditId=null;schedFormOpen=true;go("lessons")};
   bindSchedule(curr);
-  $$("[data-energy]").forEach(b=>b.onclick=()=>{energy.level=b.dataset.energy;energy.plan=null;render()});
-  $$("[data-mins]").forEach(b=>b.onclick=()=>{energy.minutes=+b.dataset.mins;energy.plan=null;render()});
-  $("#energy-go").onclick=()=>{energy.plan=composeSession();render()};
+  $$("[data-energy]").forEach(b=>b.onclick=()=>{energy.level=b.dataset.energy;if(energy.plan)energy.plan=composeSession(curr);render()});
+  $$("[data-mins]").forEach(b=>b.onclick=()=>{energy.minutes=+b.dataset.mins;if(energy.plan)energy.plan=composeSession(curr);render()});
+  $("#energy-go").onclick=()=>{energy.plan=composeSession(curr);render()};
   bindEnergyPlan();
   const bg=$("#before-go");if(bg&&nextLesson)bg.onclick=()=>go("lessons",{type:"lesson",subjectId:nextLesson.subjectId,unit:nextLesson.unit,lesson:nextLesson.lesson});
   const lf=$("#law-flash");if(lf)lf.onclick=()=>{lawFlipped=!lawFlipped;render()};
@@ -1151,36 +1151,162 @@ function nextUpLesson(curr){
   }
   return null;
 }
-function composeSession(){
+/* «على قد طاقتي»: Ziad's rule «الأحسن تلم من الجديد والقديم» — mix
+   NEW (new lesson / today's new words) with OLD (backlog, review,
+   mistakes, due cards), varied subjects/types, never an identical
+   task repeated (words/laws are ONE aggregated item sized to the
+   session). Energy visibly changes size/difficulty/count:
+   high 💪 full time + heavy new lesson + most items;
+   mid 🙂 ~88% time, old first + new words/part of new lesson;
+   low 😴 ~55% time, light old only, no new lesson, fewest items. */
+function composeSession(curr){
   const {level,minutes}=energy;
-  const items=[];
+  const target=level==="high"?minutes
+    :level==="low"?Math.max(Math.min(15,minutes),Math.ceil(minutes*.55))
+    :Math.ceil(minutes*.88);
+  const maxItems=level==="high"?(minutes<=25?4:minutes<=45?5:6)
+    :level==="low"?(minutes<=45?3:minutes<=60?4:5):(minutes<=25?4:5);
+  const frac=p=>Math.max(1,Math.floor(target*p));
+  const todayE=epochDayOfKey(todayKey());
+  const cands=[];
+  const addCand=c=>cands.push(c);
+  /* old: backlog, highest priority first */
   const openBacklog=[...S.backlog.filter(b=>!b.done)]
     .sort((a,b)=>({high:0,mid:1,low:2}[a.priority]??1)-({high:0,mid:1,low:2}[b.priority]??1));
-  const unknown=S.words.filter(w=>!w.known);
-  if(level==="high"){
-    openBacklog.slice(0,2).forEach(b=>items.push({icon:"📌",text:"خلّص من المتراكم: "+b.lesson+" ("+b.subjectName+") وحل امتحانه",mins:Math.round(minutes*.35)}));
-    if(S.mistakes.length)items.push({icon:"❌",text:"راجع "+Math.min(10,S.mistakes.length)+" من أخطائك وحل امتحان من أخطائك",mins:Math.round(minutes*.25)});
-    if(unknown.length)items.push({icon:"🔤",text:"احفظ "+Math.min(15,unknown.length)+" كلمة جديدة",mins:Math.round(minutes*.2)});
-    if(S.laws.length)items.push({icon:"⚡",text:"راجع كل قوانينك على السريع ("+S.laws.length+")",mins:Math.max(3,Math.round(minutes*.1))});
-    if(!items.length)items.push({icon:"📚",text:"افتح درس جديد من «الدروس» وحل امتحان اختيارات ٢٠ سؤال",mins:minutes});
-  }else if(level==="mid"){
-    if(openBacklog.length)items.push({icon:"📌",text:"اشتغل على: "+openBacklog[0].lesson+" ("+openBacklog[0].subjectName+")",mins:Math.round(minutes*.5)});
-    if(S.mistakes.length)items.push({icon:"❌",text:"بص على "+Math.min(5,S.mistakes.length)+" أخطاء وافهم غلطت ليه",mins:Math.round(minutes*.25)});
-    if(unknown.length)items.push({icon:"🔤",text:"راجع "+Math.min(8,unknown.length)+" كلمات",mins:Math.round(minutes*.2)});
-    if(S.laws.length)items.push({icon:"⚡",text:"قانونين على السريع قبل ما تقفل",mins:Math.max(2,Math.round(minutes*.1))});
-    if(!items.length)items.push({icon:"📚",text:"درس واحد جديد + امتحان ١٠ أسئلة، وبس كده النهاردة",mins:minutes});
-  }else{
-    if(unknown.length)items.push({icon:"🔤",text:"٥ كلمات بس، على مهلك",mins:Math.round(minutes*.4)});
-    else if(S.laws.length)items.push({icon:"⚡",text:"راجع قانون واحد على السريع",mins:Math.max(2,Math.round(minutes*.3))});
-    if(S.mistakes.length)items.push({icon:"❌",text:"اقرا خطأ واحد وتصحيحه، من غير حل",mins:Math.round(minutes*.3)});
-    if(openBacklog.length)items.push({icon:"📌",text:"بص بصة سريعة على عناوين: "+openBacklog[0].lesson,mins:Math.round(minutes*.3)});
-    if(!items.length)items.push({icon:"🌙",text:"يوم خفيف: راجع مهامك وارتاح، بكرة نكمل",mins:minutes});
+  openBacklog.forEach((b,i)=>addCand({key:"backlog:"+b.id,icon:"📌",cat:"old",
+    text:"راجع من المتراكم: "+b.lesson+" ("+b.subjectName+")",subject:b.subjectId||b.subjectName,
+    desired:level==="high"?Math.min(25,Math.max(10,frac(.25)))
+      :level==="low"?12:Math.min(25,Math.max(10,frac(.38))),
+    expandCap:level==="low"?15:25,min:8,priority:0,order:i}));
+  /* student's own open tasks, classified new vs old */
+  const dueWords=S.words.filter(w=>(w.dueDay??0)<=todayE);
+  S.tasks.filter(t=>!t.done).forEach((t,i)=>{
+    const txt=t.text||"";
+    let cat="old",desired,expandCap,min=8;
+    if(t.kind==="words"||txt.includes("كلمات")){
+      if(dueWords.length)return;
+      cat="lightNew";desired=level==="low"?5:10;expandCap=desired;min=5;
+    }else if(txt.includes("قوانين")){
+      if(S.laws.length)return;
+      cat="lightOld";desired=8;expandCap=8;min=3;
+    }else if(t.kind==="lesson"||txt.includes("ذاكر درس")||txt.includes("شرح وفهم")){
+      if(level==="low")return;
+      cat="new";desired=level==="high"?Math.max(12,frac(.36)):15;
+      expandCap=level==="high"?Math.max(desired,frac(.5)):15;min=10;
+    }else if(txt.includes("حل تدريبات")||txt.includes("حل أسئلة")){
+      if(level==="low")return;
+      cat="practice";desired=Math.max(12,frac(.25));expandCap=30;min=10;
+    }else{
+      desired=level==="high"?Math.max(10,frac(.25)):level==="low"?12:Math.max(10,frac(.38));
+      expandCap=level==="low"?12:20;
+    }
+    addCand({key:"task:"+t.id,icon:cat==="new"?"📚":cat==="lightNew"?"🔤":"🔁",cat,
+      text:txt,subject:"task",desired,expandCap,min,priority:0,order:i});
+  });
+  /* old: mistakes, one aggregated item */
+  if(S.mistakes.length)addCand({key:"mistakes",icon:"❌",cat:"lightOld",
+    text:"راجع أخطائك ("+Math.min(5,S.mistakes.length)+") وافهم غلطت ليه",
+    subject:"mistakes",desired:5,expandCap:level==="mid"?5:8,min:5,priority:1,order:0});
+  /* words: ONE item for new, ONE for old review — never repeated */
+  const newWords=dueWords.filter(w=>(w.box||0)===0);
+  const reviewWords=dueWords.filter(w=>(w.box||0)>0);
+  if(newWords.length){
+    const avail=Math.min(level==="high"?15:level==="low"?5:10,newWords.length);
+    addCand({key:"words:new",icon:"🔤",cat:"lightNew",subject:"english",countTitle:true,countAvail:newWords.length,
+      text:"كلمات إنجليزي جديدة ({n}) — حفظ كلمات النهارده",
+      desired:Math.min(avail,Math.max(5,frac(.20))),expandCap:avail,
+      min:Math.min(5,avail),priority:2,order:0});
   }
+  if(reviewWords.length){
+    const avail=Math.min(level==="high"?10:8,reviewWords.length);
+    addCand({key:"words:review",icon:"🔤",cat:"lightOld",subject:"english",countTitle:true,countAvail:reviewWords.length,
+      text:"مراجعة كلمات قديمة ({n}) — مستحقة المراجعة",
+      desired:Math.min(avail,Math.max(5,frac(.18))),expandCap:avail,
+      min:Math.min(5,avail),priority:2,order:1});
+  }
+  /* laws: one aggregated old-review item */
+  if(S.laws.length){
+    const cap=Math.min(level==="high"?8:6,Math.max(3,S.laws.length*2));
+    addCand({key:"laws",icon:"⚡",cat:"lightOld",subject:"laws",countTitle:true,countAvail:S.laws.length,
+      text:"مراجعة قوانين على السريع ({n})",
+      desired:Math.min(cap,Math.max(3,frac(.12))),expandCap:cap,
+      min:3,priority:3,order:0});
+  }
+  /* curriculum: a NEW lesson + an OLD review per subject, so the mix
+     exists even with no tasks/backlog yet */
+  if(curr&&curr.subjects)curr.subjects.forEach((subj,si)=>{
+    const flat=[];(subj.units||[]).forEach(u=>(u.lessons||[]).forEach(l=>flat.push({unit:u.name,lesson:l.t})));
+    if(!flat.length)return;
+    const isDone=x=>S.done.includes(lessonKey(subj.id,x.unit,x.lesson));
+    const named=l=>openBacklog.some(b=>b.lesson===l)||S.tasks.some(t=>!t.done&&(t.text||"").includes(l));
+    if(level!=="low"){
+      const nl=flat.find(x=>!isDone(x));
+      if(nl&&!named(nl.lesson))addCand({key:"lesson:"+subj.id+"|"+nl.lesson,icon:"📚",cat:"new",
+        text:"ذاكر درس جديد: "+nl.lesson+" ("+subj.name+")",subject:subj.id,
+        desired:level==="high"?Math.min(40,Math.max(12,frac(.36))):15,
+        expandCap:level==="high"?Math.max(15,frac(.5)):15,min:10,priority:4,order:si});
+    }
+    const doneFlat=flat.filter(isDone);
+    const ol=doneFlat.length?doneFlat[doneFlat.length-1]:flat[0];
+    if(ol&&!named(ol.lesson))addCand({key:"review:"+subj.id+"|"+ol.lesson,icon:"🔁",cat:"old",
+      text:"راجع درس قديم: "+ol.lesson+" ("+subj.name+")",subject:subj.id,
+      desired:level==="high"?Math.min(20,Math.max(10,frac(.25)))
+        :level==="low"?12:Math.min(20,Math.max(10,frac(.38))),
+      expandCap:level==="low"?15:20,min:8,priority:4,order:si});
+  });
+  /* selection: core slots guarantee mix + energy character */
+  const picked=[],usedKeys=new Set(),usedTitles=new Set(),usedRefs=new Set();
+  let remaining=target;
+  function tryPick(c){
+    if(picked.length>=maxItems||remaining<c.min||usedKeys.has(c.key))return false;
+    const titleKey=c.text.replace("{n}","").trim();
+    if(usedTitles.has(titleKey))return false;
+    const ref=c.key.split(":").slice(1).join(":");
+    if((c.key.startsWith("lesson:")||c.key.startsWith("review:"))&&usedRefs.has(ref))return false;
+    const alloc=Math.min(c.desired,remaining);
+    if(alloc<c.min)return false;
+    picked.push({c,alloc});usedKeys.add(c.key);usedTitles.add(titleKey);usedRefs.add(ref);
+    remaining-=alloc;return true;
+  }
+  function pickCat(cat){
+    const usedSubjects=new Set(picked.map(p=>p.c.subject));
+    return cands.filter(c=>c.cat===cat&&!usedKeys.has(c.key))
+      .sort((a,b)=>((usedSubjects.has(a.subject)?1:0)-(usedSubjects.has(b.subject)?1:0))
+        ||a.priority-b.priority||a.order-b.order)
+      .some(tryPick);
+  }
+  const core=level==="high"?["new","old","lightNew","lightOld","practice","lightOld"]
+    :level==="low"?["lightOld","old","lightNew","lightOld"]
+    :["old","lightNew","lightOld","practice","new","lightOld"];
+  core.forEach(pickCat);
+  while(remaining>=5&&picked.length<maxItems){
+    const usedSubjects=new Set(picked.map(p=>p.c.subject));
+    const usedCats=new Set(picked.map(p=>p.c.cat));
+    const rest=cands.filter(c=>!usedKeys.has(c.key))
+      .sort((a,b)=>((usedCats.has(a.cat)?1:0)-(usedCats.has(b.cat)?1:0))
+        ||((usedSubjects.has(a.subject)?1:0)-(usedSubjects.has(b.subject)?1:0))
+        ||a.priority-b.priority||a.order-b.order);
+    if(!rest.some(tryPick))break;
+  }
+  for(const p of picked){
+    if(remaining<=0)break;
+    const grow=Math.min(remaining,p.c.expandCap-p.alloc);
+    if(grow>0){p.alloc+=grow;remaining-=grow}
+  }
+  let items=picked.map(({c,alloc})=>({icon:c.icon,kind:c.key.split(":")[0],cat:c.cat,
+    text:(c.countTitle?c.text.replace("{n}",Math.min(alloc,c.countAvail||alloc)):c.text)
+      +(c.cat==="new"&&alloc<40?" — جزء منه النهارده":"")
+      +(c.cat==="old"&&alloc<20&&c.key!=="mistakes"?" — مراجعة سريعة":""),
+    mins:alloc}));
+  if(!items.length)items=[{icon:level==="low"?"🌙":"📚",kind:"fallback",cat:"old",
+    text:level==="low"?"يوم خفيف: راجع مهامك وارتاح، بكرة نكمل"
+      :"افتح درس جديد من «الدروس» وحل امتحان اختيارات ٢٠ سؤال",mins:target}];
   return{level,minutes,items,done:items.map(()=>false)};
 }
 function energyPlanHTML(){
   const p=energy.plan;
-  return '<div style="margin-top:16px"><h3>جلستك ('+p.minutes+' دقيقة)</h3>'
+  const total=p.items.reduce((a,it)=>a+it.mins,0);
+  return '<div style="margin-top:16px"><h3>جلستك ('+p.items.length+' مهام • ≈'+total+' من '+p.minutes+' دقيقة)</h3>'
     +p.items.map((it,i)=>'<div class="list-item"><button class="check press '+(p.done[i]?"done":"")+'" data-plan="'+i+'">'+(p.done[i]?"✓":"")+'</button>'
       +'<div class="txt '+(p.done[i]?"done":"")+'">'+it.icon+" "+esc(it.text)+'</div><span class="badge num">'+it.mins+" د</span></div>").join("")
     +'<button class="btn green block press" id="energy-done" style="margin-top:12px">خلصت الجلسة 🎉</button></div>';
@@ -1188,7 +1314,7 @@ function energyPlanHTML(){
 function bindEnergyPlan(){
   $$("[data-plan]").forEach(b=>b.onclick=()=>{const i=+b.dataset.plan;energy.plan.done[i]=!energy.plan.done[i];render()});
   const d=$("#energy-done");
-  if(d)d.onclick=()=>{logSession(energy.plan.minutes);energy.plan=null;toast("عاش يا بطل! اتسجلت جلستك في تقدمك 🎉");render()};
+  if(d)d.onclick=()=>{logSession(energy.plan.items.reduce((a,it)=>a+it.mins,0));energy.plan=null;toast("عاش يا بطل! اتسجلت جلستك في تقدمك 🎉");render()};
 }
 function logSession(minutes){S.sessions.push({date:todayKey(),minutes});save()}
 function timerText(){const m=Math.floor(timer.left/60),s=timer.left%60;

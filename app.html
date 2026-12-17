@@ -190,6 +190,8 @@ audio{width:100%;margin-top:8px}
 .sched-item{display:flex;gap:10px;align-items:center;width:100%;text-align:start;color:inherit;padding:11px 12px;border-radius:15px;border:1px solid var(--border-soft);background:var(--input);margin-top:8px;font-weight:700;line-height:1.7}
 .sched-item .t{flex:1;min-width:0}
 .sched-time{font-family:Inter,"Noto Sans Arabic",sans-serif;font-weight:800;white-space:nowrap}
+.sched-item.off{opacity:.55}
+.sched-repeat{font-size:12px;font-weight:800;color:var(--accent,#38bdf8)}
 @media (min-width:768px){.sched-grid{grid-template-columns:repeat(2,1fr)}}
 @media (min-width:1180px){.sched-grid{grid-template-columns:repeat(3,1fr)}}
 
@@ -348,7 +350,7 @@ function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><sp
 /* ================= state ================= */
 const LS_KEY="mozakrty-web-v1";
 const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],schedule:[],
-  sessions:[],seeded:false,settings:{theme:"dark",gemini:"",groq:""}};
+  sessions:[],seeded:false,settings:{theme:"dark",gemini:"",groq:"",examDate:"",moasserSeeded:false}};
 let S=loadState();
 function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
   const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];return st}
@@ -381,7 +383,7 @@ function saveSyncMeta(patch){try{localStorage.setItem(SYNC_META_KEY,JSON.stringi
 function syncSnapshot(state){
   const src=state||S,out={};
   for(const f of SYNC_FIELDS)out[f]=src[f]===undefined?structuredClone(DEFAULTS[f]):src[f];
-  out.settings={theme:src.settings&&src.settings.theme==="light"?"light":"dark"};
+  out.settings={theme:src.settings&&src.settings.theme==="light"?"light":"dark",examDate:(src.settings&&src.settings.examDate)||"",moasserSeeded:!!(src.settings&&src.settings.moasserSeeded)};
   return JSON.parse(JSON.stringify(out));
 }
 const STARTER_TASK_TEXTS=["راجع درس قديم من المتراكم","ذاكر درس جديد من منهجك","احفظ ٥ كلمات إنجليزي جديدة"];
@@ -414,7 +416,7 @@ function applyCloudSnapshot(snap,cloudUpdatedAt){
   const keepKeys={gemini:S.settings.gemini,groq:S.settings.groq}; /* keys stay on this device */
   suppressSync=true;
   S={...structuredClone(DEFAULTS),...snap,
-     settings:{...DEFAULTS.settings,theme:(snap.settings&&snap.settings.theme)==="light"?"light":"dark",...keepKeys}};
+     settings:{...DEFAULTS.settings,theme:(snap.settings&&snap.settings.theme)==="light"?"light":"dark",examDate:(snap.settings&&snap.settings.examDate)||"",moasserSeeded:!!(snap.settings&&snap.settings.moasserSeeded),...keepKeys}};
   if(!Array.isArray(S.schedule))S.schedule=[];
   try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}
   suppressSync=false;
@@ -822,10 +824,33 @@ function bindShell(){
 function loadingHTML(msg){return '<div class="card glass empty rise"><div class="spinner"></div>'+esc(msg||"بنحمّل منهجك…")+"</div>"}
 function errorHTML(msg,retryId){return '<div class="card glass empty rise"><span class="big">📡</span>'+esc(msg)
   +'<br><span class="small">اتأكد إن النت شغال وحاول تاني.</span><br><br><button class="btn press" id="'+retryId+'">حاول تاني</button></div>'}
+/* المعاصر word bank (627 words) for 3rd-secondary profiles: seeded
+   once, 15 new/day staggered by dueDay; student words untouched. */
+let moasserSeeding=false;
+function wordKey(w){return String(w).toLowerCase().replace(/\s+/g," ").replace(/ \(/g,"(").trim()}
+async function ensureMoasserWords(){
+  if(moasserSeeding||!S.profile||S.profile.grade!==3||S.settings.moasserSeeded)return;
+  moasserSeeding=true;
+  try{
+    const data=await fetchJSON("data/words-3.json");
+    const have=new Set(S.words.map(w=>wordKey(w.w)));
+    const todayE=epochDayOfKey(todayKey());
+    const fresh=(data.words||[]).filter(x=>{const k=wordKey(x.w);
+      if(have.has(k))return false;have.add(k);return true});
+    fresh.forEach((x,i)=>S.words.push({
+      id:"word-moasser-"+wordKey(x.w).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
+      w:x.w,m:x.m,known:false,box:0,dueDay:todayE+Math.floor(i/15),unit:x.unit||""}));
+    S.settings.moasserSeeded=true;save();
+    toast("اتضاف بنك كلمات المعاصر: ٦٢٧ كلمة، ١٥ جديدة كل يوم 🔤");
+    render();
+  }catch(e){/* offline: retry next render */}
+  moasserSeeding=false;
+}
 async function render(){
   applyTheme();
   if(!S.profile){renderSignup();return}
   seedStarterTasks();
+  ensureMoasserWords();
   const app=$("#app");
   if(route.view&&route.view.type==="exam")return renderExam();
   if(route.view&&route.view.type==="essay")return renderEssay();
@@ -1015,6 +1040,18 @@ function renderSignupSyncStep(){
 let energy={level:"mid",minutes:25,plan:null};
 let lawIdx=0,lawFlipped=false;
 let timer={left:25*60,total:25*60,running:false,int:null};
+function examCountdownHTML(){
+  const d=S.settings.examDate||"";
+  if(!d)return '<section class="card glass rise"><h2>🎯 العد التنازلي للامتحان</h2>'
+    +'<p class="muted" style="line-height:1.95;margin:0">لسه ما حددتش تاريخ امتحانك — حدده من الإعدادات «تاريخ الامتحان» عشان العد يبدأ.</p></section>';
+  const left=epochDayOfKey(d)-epochDayOfKey(todayKey());
+  const label=new Intl.DateTimeFormat("ar-EG",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+    .format(new Date(epochDayOfKey(d)*86400000));
+  const msg=left>1?"فاضل "+left+" يوم على "+label:left===1?"الامتحان بكره، "+label
+    :left===0?"الامتحان النهارده، "+label+" — بالتوفيق 💪":"عدّى معاد الامتحان اللي حاطه ("+label+")";
+  return '<section class="card glass rise"><h2>🎯 العد التنازلي للامتحان</h2>'
+    +'<p style="line-height:1.95;margin:0;font-size:17px"><b>'+esc(msg)+"</b></p></section>";
+}
 async function viewToday(view){
   const now=egyptNow(),h=now.getHours();
   const greet=h<5?"لسه صاحي؟ 🌙":h<12?"صباح الخير ☀️":h<17?"نهارك سعيد 🌤️":"مساء الخير 🌙";
@@ -1038,6 +1075,7 @@ async function viewToday(view){
     +'<form id="task-form" class="row" style="margin-top:14px"><input class="input grow" id="task-input" placeholder="ضيف مهمة جديدة…">'
     +'<button class="btn sm press" type="submit">ضيف</button></form></section>'
     +todayLessonsCardHTML(curr)
+    +examCountdownHTML()
     /* energy */
     +'<section class="card glass rise rise2"><h2>🔋 على قد طاقتي</h2>'
     +'<p class="muted small" style="margin-top:0">قولنا طاقتك ووقتك، ونركّب لك جلسة على قدك من المتراكم وأخطائك وكلماتك وقوانينك.</p>'
@@ -1180,24 +1218,43 @@ function timeToMin(v){if(!v)return null;const[a,b]=v.split(":").map(Number);retu
 function minToTime(min){if(min==null)return"";return String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0")}
 function todayDow(){return egyptNow().getDay()}
 function lessonsOn(dow){return (S.schedule||[]).filter(x=>x.day===dow).sort((a,b)=>(a.startMin??0)-(b.startMin??0))}
+/* «أسبوع وأسبوع»: everyWeeks=2 phased from anchor (YYYY-MM-DD of a real
+   occurrence). Same fields ride in the sync snapshot (schedule). */
+function epochDayOfKey(k){const[y,m,d]=String(k).split("-").map(Number);return Math.floor(Date.UTC(y,m-1,d)/86400000)}
+function keyOfEpochDay(e){return new Date(e*86400000).toISOString().slice(0,10)}
+function dowOfKey(k){return new Date(epochDayOfKey(k)*86400000).getUTCDay()}
+function weekStartEpoch(e){return e-((dowOfKey(keyOfEpochDay(e))+1)%7)} /* Saturday */
+function lessonOccursOn(x,dateKey){
+  if(x.day!==dowOfKey(dateKey))return false;
+  if(x.everyWeeks!==2||!x.anchor)return true;
+  const e=epochDayOfKey(dateKey),a=epochDayOfKey(x.anchor);
+  const first=weekStartEpoch(a)+((x.day+1)%7);
+  if(e<first)return false;
+  return ((weekStartEpoch(e)-weekStartEpoch(a))/7)%2===0;
+}
+function lessonsOnDate(dateKey){return (S.schedule||[]).filter(x=>lessonOccursOn(x,dateKey)).sort((a,b)=>(a.startMin??0)-(b.startMin??0))}
+function nextDowKey(dow){let k=todayKey();while(dowOfKey(k)!==dow)k=addDays(k,1);return k}
 function schedSubjectName(curr,id){const s=curr&&curr.subjects.find(x=>x.id===id);return s?s.name:"مادة"}
-function schedRowHTML(curr,x){
+function schedRowHTML(curr,x,offThisWeek){
   const subj=curr&&curr.subjects.find(s=>s.id===x.subjectId);
   const[ic,bg]=subj?subjectStyle(subj):["📚","linear-gradient(145deg,#38bdf8,#7c3aed)"];
   const end=x.endMin!=null?' <span class="faint">← الرجوع '+esc(fmtClock(x.endMin))+"</span>":"";
-  return '<button class="sched-item press" data-sched-edit="'+esc(x.id)+'" title="دوس للتعديل">'
+  return '<button class="sched-item press'+(offThisWeek?" off":"")+'" data-sched-edit="'+esc(x.id)+'" title="دوس للتعديل">'
     +'<span class="subject-ico" style="width:42px;height:42px;border-radius:14px;font-size:20px;background:'+bg+'">'+ic+"</span>"
     +'<span class="t"><b>'+esc(schedSubjectName(curr,x.subjectId))+"</b>"
     +(x.note?'<br><span class="muted small">'+esc(x.note)+"</span>":"")
+    +(x.everyWeeks===2?'<br><span class="sched-repeat">🔁 أسبوع وأسبوع'+(offThisWeek?" — مش الأسبوع ده":"")+"</span>":"")
     +'</span><span class="sched-time">'+esc(fmtClock(x.startMin))+end+"</span></button>";
 }
 function scheduleCardHTML(curr){
   const td=todayDow();
+  const weekStart=keyOfEpochDay(weekStartEpoch(epochDayOfKey(todayKey())));
   const days=WEEK_DAYS.map(([dow,name])=>{
+    const dateKey=addDays(weekStart,(dow+1)%7);
     const items=lessonsOn(dow);
     return '<div class="sched-day'+(dow===td?" today":"")+'"><h3>'+name
       +(dow===td?' <span class="badge ministry">النهارده</span>':"")+"</h3>"
-      +(items.length?items.map(x=>schedRowHTML(curr,x)).join(""):'<div class="faint small">يوم فاضي</div>')
+      +(items.length?items.map(x=>schedRowHTML(curr,x,x.everyWeeks===2&&!lessonOccursOn(x,dateKey))).join(""):'<div class="faint small">يوم فاضي</div>')
       +"</div>";
   }).join("");
   const editing=schedEditId?(S.schedule||[]).find(x=>x.id===schedEditId):null;
@@ -1205,6 +1262,8 @@ function scheduleCardHTML(curr){
   if(schedFormOpen){
     const subjOpts=curr.subjects.map(s=>'<option value="'+esc(s.id)+'"'+(editing&&editing.subjectId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
     const dayOpts=WEEK_DAYS.map(([dow,name])=>'<option value="'+dow+'"'+((editing?editing.day:td)===dow?" selected":"")+">"+name+"</option>").join("");
+    const everyWeeks=editing&&editing.everyWeeks===2?2:1;
+    const anchorVal=(editing&&editing.anchor)||nextDowKey(editing?editing.day:td);
     form='<form id="sched-form" class="stack" style="margin-top:16px;gap:11px">'
       +"<h3>"+(editing?"تعديل موعد الدرس":"موعد درس جديد")+"</h3>"
       +'<div class="grid grid-2" style="gap:11px">'
@@ -1213,6 +1272,14 @@ function scheduleCardHTML(curr){
       +'<div class="field" style="margin:0"><label>وقت البداية</label><input class="input" type="time" id="sched-start" required value="'+(editing?minToTime(editing.startMin):"12:00")+'"></div>'
       +'<div class="field" style="margin:0"><label>وقت النهاية / الرجوع (اختياري)</label><input class="input" type="time" id="sched-end" value="'+(editing?minToTime(editing.endMin):"")+'"></div>'
       +"</div>"
+      +'<div class="grid grid-2" style="gap:11px">'
+      +'<div class="field" style="margin:0"><label>بيتكرر</label><select class="input" id="sched-repeat">'
+      +'<option value="1"'+(everyWeeks===1?" selected":"")+">كل أسبوع</option>"
+      +'<option value="2"'+(everyWeeks===2?" selected":"")+">أسبوع وأسبوع</option></select></div>"
+      +'<div class="field" id="sched-anchor-wrap" style="margin:0'+(everyWeeks===2?"":";display:none")+'"><label>تاريخ مرة عندك فيها الدرس فعلاً</label>'
+      +'<input class="input" type="date" id="sched-anchor" value="'+esc(anchorVal)+'"></div>'
+      +"</div>"
+      +'<p class="muted small" id="sched-repeat-hint" style="margin:0'+(everyWeeks===2?"":";display:none")+'">اختار تاريخ يوم الدرس اللي عندك فيه الدرس فعلاً، وهنحسب منه أسبوع وأسبوع لوحدنا.</p>'
       +'<div class="field" style="margin:0"><label>ملحوظة (اختياري)</label><input class="input" id="sched-note" maxlength="80" placeholder="مثال: عند مستر فلان" value="'+esc(editing?editing.note||"":"")+'"></div>'
       +'<div class="row"><button class="btn press grow" type="submit">حفظ</button>'
       +'<button class="btn ghost press grow" type="button" id="sched-cancel">إلغاء</button>'
@@ -1233,16 +1300,26 @@ function bindSchedule(curr){
   const cancel=$("#sched-cancel");if(cancel)cancel.onclick=()=>{schedFormOpen=false;schedEditId=null;render()};
   const del=$("#sched-delete");if(del)del.onclick=()=>{S.schedule=S.schedule.filter(x=>x.id!==schedEditId);
     schedFormOpen=false;schedEditId=null;save();toast("اتمسح الموعد");render()};
+  const repSel=$("#sched-repeat");
+  if(repSel)repSel.onchange=()=>{const bi=repSel.value==="2";
+    const w=$("#sched-anchor-wrap"),h=$("#sched-repeat-hint");
+    if(w)w.style.display=bi?"":"none";if(h)h.style.display=bi?"":"none"};
+  const daySel=$("#sched-day");
+  if(daySel)daySel.onchange=()=>{const a=$("#sched-anchor");
+    if(a&&(!a.value||dowOfKey(a.value)!==+daySel.value))a.value=nextDowKey(+daySel.value)};
   const f=$("#sched-form");if(f)f.onsubmit=e=>{e.preventDefault();
     const startMin=timeToMin($("#sched-start").value);
     if(startMin==null){toast("اختار وقت بداية الدرس");return}
+    const everyWeeks=$("#sched-repeat")&&$("#sched-repeat").value==="2"?2:1;
+    const anchor=everyWeeks===2?(($("#sched-anchor")||{}).value||nextDowKey(+$("#sched-day").value)):"";
     const item={id:schedEditId||uid(),subjectId:$("#sched-subject").value,day:+$("#sched-day").value,
-      startMin,endMin:timeToMin($("#sched-end").value),note:$("#sched-note").value.trim()};
+      startMin,endMin:timeToMin($("#sched-end").value),note:$("#sched-note").value.trim(),
+      everyWeeks,anchor};
     if(schedEditId)S.schedule=S.schedule.map(x=>x.id===schedEditId?item:x);else S.schedule.push(item);
     schedFormOpen=false;schedEditId=null;save();toast("اتحفظ موعد الدرس ✅");render()};
 }
 function todayLessonsCardHTML(curr){
-  const items=lessonsOn(todayDow());
+  const items=lessonsOnDate(todayKey());
   return '<section class="card glass rise"><h2>🗓️ دروس النهارده</h2>'
     +(items.length?items.map(x=>schedRowHTML(curr,x)).join("")
       :'<div class="empty"><span class="big">🎉</span>مفيش دروس النهارده — فرصة تخلّص متراكم 💪<br><br><button class="btn sm press" id="today-sched-add">ضيف مواعيد دروسك</button></div>')
@@ -1482,19 +1559,26 @@ async function viewBacklog(view){
 /* ================= words ================= */
 let wordIdx=0,wordFlipped=false,wordFilter="all";
 function viewWords(view){
-  const pool=wordFilter==="unknown"?S.words.filter(w=>!w.known)
-            :wordFilter==="known"?S.words.filter(w=>w.known):S.words;
+  const todayE=epochDayOfKey(todayKey());
+  const byDue=(a,b)=>(a.dueDay??0)-(b.dueDay??0);
+  const pool=(wordFilter==="unknown"?S.words.filter(w=>!w.known)
+            :wordFilter==="known"?S.words.filter(w=>w.known):S.words).slice().sort(byDue);
+  const dueCount=S.words.filter(w=>(w.dueDay??0)<=todayE).length;
   const knownToday=S.words.filter(w=>w.knownDate===todayKey()).length;
+  const dailyGoal=S.profile&&S.profile.grade===3?15:5;
   const cur=pool.length?pool[wordIdx%pool.length]:null;
   view.innerHTML='<h1 class="page rise">🔤 كلمات</h1>'
-    +'<p class="lede rise">كلماتك الإنجليزي في كروت — اقلب الكارت، وقول عارفها ولا لسه. هدف النهاردة: <b>٥ كلمات</b> (خلصت <span class="num">'+knownToday+"</span>).</p>"
+    +'<p class="lede rise">كلماتك الإنجليزي في كروت — اقلب الكارت، وقول عارفها ولا لسه. '
+    +(S.profile&&S.profile.grade===3?"بنك كلمات المعاصر (٦٢٧ كلمة) — ١٥ كلمة جديدة كل يوم. ":"")
+    +'هدف النهاردة: <b>'+dailyGoal+' كلمة</b> (خلصت <span class="num">'+knownToday+'</span>، ومستحق مراجعة النهارده <span class="num">'+dueCount+"</span>).</p>"
     +'<div class="grid words-grid">'
     +'<section class="card glass rise"><div class="chips" style="margin-bottom:14px">'
     +[["all","الكل ("+S.words.length+")"],["unknown","لسه بحفظها"],["known","عارفها ✅"]].map(([k,l])=>
       '<button class="chip press '+(wordFilter===k?"on":"")+'" data-wfilter="'+k+'">'+l+"</button>").join("")+"</div>"
     +(cur
       ?'<div class="flash" id="word-flash"><div class="inner" style="'+(wordFlipped?"transform:rotateY(180deg)":"")+'">'
-       +'<div class="face"><div class="word" dir="ltr">'+esc(cur.w)+'</div><div class="hint">دوس عشان تشوف المعنى</div></div>'
+       +'<div class="face">'+(cur.unit?'<div class="hint" dir="ltr">'+esc(cur.unit)+"</div>":"")
+       +'<div class="word" dir="ltr">'+esc(cur.w)+'</div><div class="hint">دوس عشان تشوف المعنى</div></div>'
        +'<div class="face back"><div><div class="word" style="font-size:27px">'+esc(cur.m)+'</div>'
        +'<div class="hint" dir="ltr">'+esc(cur.w)+"</div></div></div></div></div>"
        +'<div class="row" style="justify-content:center;margin-top:8px">'
@@ -1509,7 +1593,8 @@ function viewWords(view){
     +'<input class="input" id="word-m" placeholder="معناها بالعربي">'
     +'<button class="btn press" type="submit">ضيف الكلمة</button></form>'
     +(S.words.length?'<h3 style="margin-top:20px">كلماتك ('+S.words.length+")</h3>"
-      +S.words.map(w=>'<div class="list-item"><div class="txt"><span dir="ltr"><b>'+esc(w.w)+"</b></span> — "+esc(w.m)
+      +(S.words.length>80?'<p class="muted small">بنعرض أول ٨٠ كلمة هنا عشان الصفحة ما تتقلش — الباقي بيجيلك في مهمة كل يوم.</p>':"")
+      +S.words.slice(0,80).map(w=>'<div class="list-item"><div class="txt"><span dir="ltr"><b>'+esc(w.w)+"</b></span> — "+esc(w.m)
         +(w.known?' <span class="badge" style="color:#4ade80;border-color:rgba(34,197,94,.5)">عارفها</span>':"")+"</div>"
         +'<button class="mini" data-delword="'+w.id+'" aria-label="امسح">🗑️</button></div>').join(""):"")
     +"</section></div>";
@@ -1517,9 +1602,14 @@ function viewWords(view){
   const flash=$("#word-flash");if(flash)flash.onclick=()=>{wordFlipped=!wordFlipped;render()};
   const next=$("#word-next");if(next)next.onclick=()=>{wordIdx++;wordFlipped=false;render()};
   const known=$("#word-known");if(known&&cur)known.onclick=()=>{
-    cur.known=true;cur.knownDate=todayKey();wordIdx++;wordFlipped=false;save();
-    if(knownToday+1>=5)toast("خلصت هدف النهاردة: ٥ كلمات 🎉");render()};
-  const unk=$("#word-unknown");if(unk&&cur)unk.onclick=()=>{cur.known=false;wordIdx++;wordFlipped=false;save();render()};
+    const gaps=[1,2,4,7,14,30];
+    cur.box=Math.min(5,(cur.box||0)+1);cur.known=cur.box>=3;
+    cur.dueDay=todayE+gaps[cur.box-1];cur.knownDate=todayKey();
+    wordIdx++;wordFlipped=false;save();
+    if(knownToday+1>=dailyGoal)toast("خلصت هدف النهاردة: "+dailyGoal+" كلمة 🎉");render()};
+  const unk=$("#word-unknown");if(unk&&cur)unk.onclick=()=>{
+    cur.known=false;cur.box=0;cur.dueDay=todayE+1;
+    wordIdx++;wordFlipped=false;save();render()};
   $("#word-form").onsubmit=e=>{e.preventDefault();
     const w=$("#word-w").value.trim(),m=$("#word-m").value.trim();
     if(!w||!m){toast("اكتب الكلمة ومعناها");return}
@@ -1588,12 +1678,24 @@ function viewSettings(view){
     +'<div class="chips"><button class="chip press '+(S.settings.theme!=="light"?"on":"")+'" data-theme-set="dark">🌙 ليلي</button>'
     +'<button class="chip press '+(S.settings.theme==="light"?"on":"")+'" data-theme-set="light">☀️ نهاري</button></div>'
     +'<p class="small faint" style="line-height:1.9;margin-top:16px">ملحوظة: الإشعارات وودجت الشاشة الرئيسية موجودين في تطبيق الأندرويد بس، مش في نسخة المتصفح.</p></section>'
+    +'<section class="card glass rise"><h2>🎯 الامتحان</h2>'
+    +'<div class="field"><label for="exam-date">تاريخ الامتحان</label>'
+    +'<input class="input" id="exam-date" type="date" value="'+esc(S.settings.examDate||"")+'"></div>'
+    +'<p class="muted small" id="exam-date-msg" style="line-height:1.95">'
+    +(S.settings.examDate?"اتحفظ تاريخ امتحانك ✅ والعد التنازلي شغال في «النهارده».":"اختار التاريخ وهيتحفظ على طول، والعد التنازلي هيظهر في «النهارده».")
+    +'</p>'
+    +(S.settings.examDate?'<button class="btn ghost press" id="exam-date-clear">امسح التاريخ</button>':"")
+    +"</section>"
     +'<section class="card glass rise rise2"><h2>🤖 تصحيح المقالي بالذكاء الاصطناعي</h2>'
     +'<p class="muted small" style="line-height:1.95;margin-top:0">حط مفتاحك المجاني انت — بيتحفظ على جهازك بس، ومش بيترفع في المزامنة السحابية أبداً، ومش بيتبعت لأي حد غير خدمة الذكاء الاصطناعي وقت التصحيح. من غير مفتاح، التصحيح بالكلمات المفتاحية شغال عادي.</p>'
     +'<div class="field"><label for="key-gemini">مفتاح Gemini (الأساسي)</label>'
-    +'<input class="input" id="key-gemini" type="password" dir="ltr" placeholder="AIza…" value="'+esc(S.settings.gemini)+'" autocomplete="off"></div>'
+    +'<input class="input" id="key-gemini" type="password" dir="ltr" placeholder="AIza…" value="'+esc(S.settings.gemini)+'" autocomplete="off">'
+    +'<div class="row" style="margin-top:9px"><button class="btn ghost sm press" type="button" id="key-gemini-test">🔑 اختبار المفتاح</button></div>'
+    +'<p class="muted small" id="key-gemini-msg" style="line-height:1.9;margin:7px 0 0"></p></div>'
     +'<div class="field"><label for="key-groq">مفتاح Groq (الاحتياطي)</label>'
-    +'<input class="input" id="key-groq" type="password" dir="ltr" placeholder="gsk_…" value="'+esc(S.settings.groq)+'" autocomplete="off"></div>'
+    +'<input class="input" id="key-groq" type="password" dir="ltr" placeholder="gsk_…" value="'+esc(S.settings.groq)+'" autocomplete="off">'
+    +'<div class="row" style="margin-top:9px"><button class="btn ghost sm press" type="button" id="key-groq-test">🔑 اختبار المفتاح</button></div>'
+    +'<p class="muted small" id="key-groq-msg" style="line-height:1.9;margin:7px 0 0"></p></div>'
     +'<button class="btn press" id="keys-save">احفظ المفاتيح</button></section>'
     +'<section class="card glass rise"><h2>💾 نسخة احتياطية</h2>'
     +'<p class="muted small" style="line-height:1.95;margin-top:0">انسخ النص ده واحفظه عندك، أو نزّله ملف. مفاتيح الذكاء الاصطناعي والتسجيلات والصور مش بتطلع في النسخة.</p>'
@@ -1611,6 +1713,23 @@ function viewSettings(view){
   bindSyncCard();
   $("#change-profile").onclick=()=>{signupDraft=null;renderSignup(true)};
   $$("[data-theme-set]").forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.themeSet;save();applyTheme();render()});
+  const examInput=$("#exam-date");
+  if(examInput)examInput.onchange=()=>{S.settings.examDate=examInput.value||"";save();
+    toast(S.settings.examDate?"اتحفظ تاريخ الامتحان ✅":"اتمسح تاريخ الامتحان");render()};
+  const examClear=$("#exam-date-clear");
+  if(examClear)examClear.onclick=()=>{S.settings.examDate="";save();toast("اتمسح تاريخ الامتحان");render()};
+  const bindKeyTest=(provider,btnId,inputId,msgId)=>{
+    const btn=$(btnId);if(!btn)return;
+    btn.onclick=async()=>{
+      const msg=$(msgId);
+      const key=($(inputId).value||"").trim()||S.settings[provider]||"";
+      if(!key){msg.textContent="حط المفتاح الأول أو احفظه، وبعدين دوس اختبار.";return}
+      btn.disabled=true;btn.textContent="بيختبر المفتاح…";msg.textContent="";
+      const r=await testAiKey(provider,key);
+      btn.disabled=false;btn.textContent="🔑 اختبار المفتاح";msg.textContent=r.message;
+    }};
+  bindKeyTest("gemini","#key-gemini-test","#key-gemini","#key-gemini-msg");
+  bindKeyTest("groq","#key-groq-test","#key-groq","#key-groq-msg");
   $("#keys-save").onclick=()=>{S.settings.gemini=$("#key-gemini").value.trim();
     S.settings.groq=$("#key-groq").value.trim();save();toast("اتحفظت المفاتيح على جهازك 🔑")};
   $("#backup-export").onclick=()=>{$("#backup-text").value=exportBackup();toast("النسخة جاهزة — انسخها واحفظها 💾")};
@@ -1632,7 +1751,7 @@ function viewSettings(view){
     toast("اتمسح كل حاجة — بداية جديدة 🌱");render()};
 }
 function exportBackup(){
-  const copy=structuredClone(S);copy.settings={theme:S.settings.theme,gemini:"",groq:""};
+  const copy=structuredClone(S);copy.settings={theme:S.settings.theme,gemini:"",groq:"",examDate:S.settings.examDate||"",moasserSeeded:!!S.settings.moasserSeeded};
   return JSON.stringify({app:"mozakrty-web",version:1,exportedAt:new Date().toISOString(),data:copy});
 }
 function importBackup(txt){
@@ -1923,6 +2042,40 @@ function keywordGrade(q,answer){
   }
   return{marks:round1(Math.min(marks,q.marks||marks)),missed,method:"keyword",
     feedback:answer.trim()?"":"ما كتبتش إجابة — اكتب حتى لو مش متأكد، المحاولة بتعلّم."};
+}
+/* «اختبار المفتاح»: one tiny real request; success only on a real reply. */
+async function testAiKey(provider,key){
+  const name=provider==="gemini"?"Gemini":"Groq";
+  const prompt="رد بكلمة واحدة: تمام";
+  try{
+    let r,text=null;
+    if(provider==="gemini"){
+      r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
+        +encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}],
+          generationConfig:{temperature:0,maxOutputTokens:16}})});
+      if(r.ok){const j=await r.json();
+        text=j.candidates&&j.candidates[0]&&j.candidates[0].content
+          &&j.candidates[0].content.parts.map(p=>p.text||"").join("")}
+    }else{
+      r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+        body:JSON.stringify({model:"llama-3.3-70b-versatile",max_tokens:16,
+          messages:[{role:"user",content:prompt}],temperature:0})});
+      if(r.ok){const j=await r.json();
+        text=j.choices&&j.choices[0]&&j.choices[0].message.content}
+    }
+    if(r.ok&&text&&text.trim())
+      return{ok:true,message:"مفتاح "+name+" شغال ✅ الخدمة ردت علينا."};
+    if(r.ok)return{ok:false,message:name+" رد بس من غير نص — جرّب تاني كمان شوية."};
+    const why=r.status===400?"الخدمة رفضت الطلب (400) — اتأكد من المفتاح."
+      :(r.status===401||r.status===403)?"المفتاح مش مقبول ("+r.status+") — اتأكد إنه صح."
+      :r.status===429?"حد الخدمة المجاني خلص (429)."
+      :"الخدمة ردت بخطأ ("+r.status+").";
+    return{ok:false,message:"مفتاح "+name+" مش شغال ❌ "+why};
+  }catch(e){
+    return{ok:false,message:"مفتاح "+name+" مش شغال ❌ مفيش نت أو الخدمة مش بترد."};
+  }
 }
 async function gradeEssay(q,answer){
   const fallback=keywordGrade(q,answer);

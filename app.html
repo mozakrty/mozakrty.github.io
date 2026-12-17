@@ -351,38 +351,201 @@ function egyptNow(){return new Date(new Date().toLocaleString("en-US",{timeZone:
 function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><span>'+esc(msg)+"</span></div>";
   clearTimeout(toast._t);toast._t=setTimeout(()=>z.innerHTML="",3200)}
 
-/* ================= state ================= */
+/* ================= state: one dataset per profile =================
+   Every profile (grade/system/track/spec/section) owns a separate dataset:
+   tasks, backlog, words, mistakes, scores, progress, schedule... Switching
+   profile saves the current dataset and loads the target's (fresh if new),
+   so e.g. 2nd-baccalaureate mistakes never show in 3rd secondary.
+   Storage: mozakrty-web-profiles-v2 {activeKey, profiles:{key:state}, pending}.
+   The legacy mozakrty-web-v1 single state migrates into its profile's dataset
+   (pending, adopted into the first chosen profile, if it has no profile yet)
+   and keeps being written as a mirror of the active state for downgrade. */
 const LS_KEY="mozakrty-web-v1";
+const PROFILES_KEY="mozakrty-web-profiles-v2";
+const SYNC_META_KEY="mozakrty-web-sync-v1";
 const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],schedule:[],
   sessions:[],seeded:false,energyDone:[],settings:{theme:"dark",gemini:"",groq:"",examDate:"",moasserSeeded:false}};
-let S=loadState();
-function loadState(){try{const raw=localStorage.getItem(LS_KEY);if(!raw)return structuredClone(DEFAULTS);
-  const p=JSON.parse(raw);const st={...structuredClone(DEFAULTS),...p,settings:{...DEFAULTS.settings,...(p.settings||{})}};if(!Array.isArray(st.schedule))st.schedule=[];if(!Array.isArray(st.energyDone))st.energyDone=[];return st}
-  catch(e){return structuredClone(DEFAULTS)}}
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
-  if(!suppressSync){saveSyncMeta({updatedAt:Date.now()});scheduleSyncUpload()}}
+let suppressSync=false;
+/* Dataset identity, separate from profile.key (the curriculum/bank key):
+   g{grade}-{system}-{track}-{spec}-{section}, empty parts stay empty.
+   e.g. g3-general---science, g2-baccalaureate-medicine-physics-,
+        g1-baccalaureate---, g2-general---arts */
+function dataKeyForProfile(p){
+  if(!p||![1,2,3].includes(+p.grade))return null;
+  const grade=+p.grade;
+  const system=grade===3?"general":(p.system||"general");
+  const bac2=grade===2&&system==="baccalaureate";
+  const track=bac2?(p.track||""):"";
+  const spec=bac2?(p.spec||""):"";
+  const section=(grade===3||(grade===2&&system==="general"))?(p.section||""):"";
+  return ["g"+grade,system,track,spec,section].join("-");
+}
+function normalizeState(raw){
+  const src=raw&&typeof raw==="object"?raw:{};
+  const st={...structuredClone(DEFAULTS),...structuredClone(src),
+    settings:{...DEFAULTS.settings,...(src.settings||{})}};
+  for(const f of ["tasks","backlog","words","laws","mistakes","scores","done","schedule","sessions","energyDone"])
+    if(!Array.isArray(st[f]))st[f]=[];
+  if(!st.seen||typeof st.seen!=="object"||Array.isArray(st.seen))st.seen={};
+  if(st.profile&&typeof st.profile==="object"&&[1,2,3].includes(+st.profile.grade)){
+    st.profile={...st.profile,grade:+st.profile.grade};
+    st.profile.key=profileKey(st.profile);
+  }else st.profile=null;
+  return st;
+}
+function freshStateForProfile(p,carry){
+  const st=structuredClone(DEFAULTS);st.profile=p;
+  if(carry)st.settings={...st.settings,theme:carry.theme==="light"?"light":"dark",
+    gemini:carry.gemini||"",groq:carry.groq||""};
+  return st;
+}
+let profileStates={},activeDataKey=null,pendingState=null;
+let localRevision=0; /* bumped on every save(); sync merge uses it to avoid clobbering edits made mid-merge */
+let S=loadInitialState();
+function loadInitialState(){
+  try{
+    const rawV2=localStorage.getItem(PROFILES_KEY);
+    if(rawV2){
+      const store=JSON.parse(rawV2);
+      if(store&&typeof store==="object"){
+        const profiles=store.profiles&&typeof store.profiles==="object"?store.profiles:{};
+        for(const [key,state] of Object.entries(profiles)){
+          const st=normalizeState(state);
+          if(st.profile)profileStates[dataKeyForProfile(st.profile)||key]=st;
+        }
+        if(store.pending)pendingState=normalizeState(store.pending);
+        if(store.activeKey&&profileStates[store.activeKey])activeDataKey=store.activeKey;
+        else if(Object.keys(profileStates).length)activeDataKey=Object.keys(profileStates).sort()[0];
+        if(activeDataKey)return profileStates[activeDataKey];
+        if(pendingState)return pendingState;
+        pendingState=structuredClone(DEFAULTS);return pendingState;
+      }
+    }
+  }catch(e){profileStates={};activeDataKey=null;pendingState=null}
+  /* migrate the legacy single state (also the fallback if v2 is corrupt) */
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){
+      const st=normalizeState(JSON.parse(raw));
+      if(st.profile){
+        activeDataKey=dataKeyForProfile(st.profile);
+        profileStates[activeDataKey]=st;
+        try{persistLocalState(st)}catch(e){}
+        return st;
+      }
+      pendingState=st;
+      try{persistLocalState(st)}catch(e){}
+      return st;
+    }
+  }catch(e){}
+  pendingState=structuredClone(DEFAULTS);return pendingState;
+}
+function persistLocalState(mirrorState){
+  const mirror=mirrorState||(activeDataKey?profileStates[activeDataKey]:pendingState)||structuredClone(DEFAULTS);
+  localStorage.setItem(PROFILES_KEY,JSON.stringify(
+    {activeKey:activeDataKey,profiles:profileStates,pending:pendingState||null}));
+  try{localStorage.setItem(LS_KEY,JSON.stringify(mirror))}catch(e){/* v1 mirror is best-effort */}
+}
+function loadSyncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}}catch(e){return{}}}
+function saveSyncMeta(patch){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify({...loadSyncMeta(),...patch}))}catch(e){}}
+/* Per-profile local updatedAt (profileUpdatedAt map); the global updatedAt is
+   kept as the legacy fallback / overall last-edit stamp. */
+function touchSyncMeta(key,ts){
+  const meta=loadSyncMeta(),now=ts||Date.now();
+  const map={...(meta.profileUpdatedAt||{})};
+  if(key)map[key]=now;
+  saveSyncMeta({updatedAt:now,profileUpdatedAt:map});
+  return now;
+}
+function save(){
+  localRevision++;
+  if(activeDataKey)profileStates[activeDataKey]=S;else pendingState=S;
+  try{persistLocalState(S)}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
+  if(!suppressSync){touchSyncMeta(activeDataKey);scheduleSyncUpload()}
+}
 function applyTheme(){document.documentElement.dataset.theme=S.settings.theme==="light"?"light":"dark";
   document.querySelector('meta[name="theme-color"]').content=S.settings.theme==="light"?"#eef3ff":"#060b1c"}
 function seedStarterTasks(){if(S.seeded)return;S.seeded=true;const t=todayKey();
   S.tasks.push({id:uid(),text:"راجع درس قديم من المتراكم",done:false,date:t,kind:"review"},
     {id:uid(),text:"ذاكر درس جديد من منهجك",done:false,date:t,kind:"lesson"},
     {id:uid(),text:"احفظ ٥ كلمات إنجليزي جديدة",done:false,date:t,kind:"words"});save()}
+/* Transient per-profile UI state must never leak across a switch. */
+function resetTransientState(resetRoute){
+  CURR=null;signupDraft=null;
+  if(resetRoute!==false)route={tab:"today",view:null};
+  energy.plan=null;lawIdx=0;lawFlipped=false;
+  examState=null;essayState=null;mistakeExamState=null;
+}
+function installActiveState(key,state){
+  profileStates[key]=state;activeDataKey=key;S=state;
+  resetTransientState();applyTheme();
+}
+/* Switch the active dataset to profile p: save current, load target or a
+   fresh dataset (starter tasks + المعاصر words seed per profile via their
+   seeded flags). API keys + theme are device-global and carry over.
+   A pending profile-less legacy state is adopted into the first chosen
+   profile. Switching counts as a local edit for sync (save touches meta). */
+function switchToProfile(p){
+  if(!p)return null;
+  p={...p,grade:+p.grade};p.key=profileKey(p);
+  const key=dataKeyForProfile(p);if(!key)return null;
+  const carry={theme:S.settings.theme,gemini:S.settings.gemini,groq:S.settings.groq};
+  if(activeDataKey===key&&S.profile){
+    S.profile=p;resetTransientState();save();applyTheme();
+    seedStarterTasks();ensureMoasserWords();
+    return key;
+  }
+  if(activeDataKey)profileStates[activeDataKey]=S;
+  else if(!pendingState)pendingState=S;
+  const adoptPending=!activeDataKey&&!!pendingState;
+  let target;
+  if(adoptPending){
+    target=normalizeState(pendingState);target.profile=p;
+    target.settings={...target.settings,theme:carry.theme,gemini:carry.gemini,groq:carry.groq};
+  }else if(profileStates[key]){
+    target=profileStates[key];target.profile=p;
+    target.settings={...target.settings,theme:carry.theme,gemini:carry.gemini,groq:carry.groq};
+  }else target=freshStateForProfile(p,carry);
+  installActiveState(key,target);
+  if(adoptPending)pendingState=null;
+  save();
+  seedStarterTasks();ensureMoasserWords();
+  return key;
+}
+/* Reset-all clears every profile dataset, not just the active one. */
+function resetAllProfileData(){
+  profileStates={};activeDataKey=null;pendingState=null;
+  S=structuredClone(DEFAULTS);localRevision++;
+  clearTimeout(syncUploadTimer);
+  try{localStorage.removeItem(PROFILES_KEY);localStorage.removeItem(LS_KEY)}catch(e){}
+  resetTransientState();applyTheme();
+  const meta=loadSyncMeta();
+  saveSyncMeta({profileUpdatedAt:{},updatedAt:0,
+    uid:syncState.user?syncState.user.uid:(meta.uid||null),
+    paused:syncState.user?true:!!meta.paused});
+  if(syncState.user){
+    syncState.paused=true;
+    setSyncStatus("paused","المزامنة واقفة بعد مسح البيانات — دوس «مزامنة دلوقتي» من الإعدادات لو عايز ترجع بيانات الحساب.");
+  }
+}
 
 /* ================= account sync (Google sign-in + Firestore) =================
    Optional: without sign-in (or offline) the app works exactly as before,
-   purely on this device. When signed in, the student state syncs to
-   Firestore doc users/{uid} as {state: JSON string, updatedAt: ms, schema: 1}.
+   purely on this device. When signed in, ALL profile datasets sync to
+   Firestore doc users/{uid} as {state: JSON string, updatedAt: ms, schema: 2}
+   where state is the wrapper {schema:2, activeKey,
+   profiles:{<dataKey>:{snapshot, updatedAt}}}. A legacy schema-1 doc holds a
+   bare single-profile snapshot and is read as one profile. Merging is
+   per profile (see mergeSyncProfiles), and every upload fetch-merge-uploads
+   first so other profiles/devices are never clobbered.
    settings.gemini / settings.groq API keys are NEVER uploaded, and lesson
    photos / voice recordings live in IndexedDB (not in S) so they never sync. */
-const SYNC_META_KEY="mozakrty-web-sync-v1";
 const SYNC_FIELDS=["profile","tasks","backlog","words","laws","mistakes","scores","seen","done","schedule","sessions","seeded","energyDone"];
 let syncBackend=null; /* registered by the Firebase module script once the CDN loads */
-let syncUploadTimer=null,suppressSync=false;
+let syncUploadTimer=null;
 const syncState={user:null,status:"signed-out",message:"",lastSyncedAt:0,ready:false,paused:false,reconciledUid:null};
 let syncReconcilePromise=null; /* in-flight reconcileSync(), so the signup step can wait for it */
 let signupSyncActive=false,signupSyncEntered=false,signupSyncBusy=false;
-function loadSyncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY))||{}}catch(e){return{}}}
-function saveSyncMeta(patch){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify({...loadSyncMeta(),...patch}))}catch(e){}}
 /* The exact snapshot that may leave the device: student fields + theme only. */
 function syncSnapshot(state){
   const src=state||S,out={};
@@ -402,31 +565,146 @@ function syncMeaningful(snap){
   if(nonEmpty(snap.tasks)&&snap.tasks.some(t=>t.done||!STARTER_TASK_TEXTS.includes(t.text)))return true;
   return false;
 }
-/* First sign-in on a device: prompt when both sides hold differing real data.
-   Once this device has synced with this account: last-write-wins by updatedAt.
-   Returns "upload" | "use-cloud" | "prompt" | "same" | "none". */
-function syncDecide(localSnap,cloudSnap,opts){
-  opts=opts||{};
-  if(!cloudSnap)return localSnap&&localSnap.profile?"upload":"none";
-  if(JSON.stringify(localSnap)===JSON.stringify(cloudSnap))return "same";
-  if(!syncMeaningful(localSnap))return "use-cloud";
-  if(opts.previouslySynced){
-    if((opts.cloudUpdatedAt||0)>(opts.localUpdatedAt||0))return "use-cloud";
-    if((opts.localUpdatedAt||0)>(opts.cloudUpdatedAt||0))return "upload";
-  }
-  return "prompt";
+function sortedSyncProfiles(profiles){
+  const out={};
+  for(const k of Object.keys(profiles||{}).sort())out[k]=profiles[k];
+  return out;
 }
-function applyCloudSnapshot(snap,cloudUpdatedAt){
-  const keepKeys={gemini:S.settings.gemini,groq:S.settings.groq}; /* keys stay on this device */
+/* The wrapper as uploaded (internal updatedAt side-stamp stripped). */
+function syncWrapperForUpload(w){
+  return {schema:2,activeKey:w.activeKey||null,profiles:sortedSyncProfiles(w.profiles)};
+}
+function syncWrapperJSON(w){return JSON.stringify(syncWrapperForUpload(w))}
+/* Parse a cloud doc ({snapshot: parsed state JSON, updatedAt}) into a wrapper.
+   Legacy bare snapshot -> one profile keyed by its profile's dataKey, stamped
+   with the cloud doc's updatedAt. Keys are canonicalized from each snapshot's
+   profile fields so a mis-keyed entry still lands in its own dataset. */
+function parseCloudSyncWrapper(cloudDoc){
+  if(!cloudDoc||!cloudDoc.snapshot||typeof cloudDoc.snapshot!=="object")return null;
+  const raw=cloudDoc.snapshot,docTs=cloudDoc.updatedAt||0,profiles={};
+  const add=(key,snap,ts)=>{
+    if(!snap||typeof snap!=="object"||!snap.profile)return;
+    const canonical=syncSnapshot(snap);
+    const k=dataKeyForProfile(canonical.profile)||key;if(!k)return;
+    const entry={snapshot:canonical,updatedAt:ts||docTs||0};
+    if(!profiles[k]||entry.updatedAt>=profiles[k].updatedAt)profiles[k]=entry;
+  };
+  if(raw.profiles&&typeof raw.profiles==="object"&&!Array.isArray(raw.profiles)){
+    for(const [key,entry] of Object.entries(raw.profiles))
+      if(entry&&typeof entry==="object")add(key,entry.snapshot||entry,entry.updatedAt||docTs);
+    const sorted=sortedSyncProfiles(profiles);
+    return {schema:2,activeKey:sorted[raw.activeKey]?raw.activeKey:(Object.keys(sorted)[0]||null),
+      profiles:sorted,updatedAt:docTs};
+  }
+  add(null,raw,docTs);
+  const sorted=sortedSyncProfiles(profiles);
+  return {schema:2,activeKey:Object.keys(sorted)[0]||null,profiles:sorted,updatedAt:docTs};
+}
+/* Local side as a wrapper, per-profile updatedAt from sync meta
+   (profileUpdatedAt map, falling back to the global updatedAt). */
+function buildLocalSyncWrapper(meta){
+  meta=meta||loadSyncMeta();
+  const map=meta.profileUpdatedAt||{},profiles={};
+  for(const key of Object.keys(profileStates).sort()){
+    const st=profileStates[key];
+    if(!st||!st.profile)continue;
+    profiles[key]={snapshot:syncSnapshot(st),updatedAt:map[key]||meta.updatedAt||0};
+  }
+  return {schema:2,
+    activeKey:activeDataKey&&profiles[activeDataKey]?activeDataKey:(Object.keys(profiles)[0]||null),
+    profiles,updatedAt:meta.updatedAt||0};
+}
+/* Per-profile merge of local and cloud wrappers:
+   - only on one side: kept / adopted (union, nothing is dropped)
+   - identical: kept, newest stamp
+   - differing + previously synced with this account: last-write-wins per profile
+   - differing + first sign-in + local meaningful: conflict -> prompt modal,
+     the choice applies to conflicts only (union still applies elsewhere)
+   - differing + first sign-in + local not meaningful: cloud wins silently
+   Active profile follows the newer side when previously synced (a local
+   profile switch touches meta, so it counts as the newer side), follows the
+   prompt choice, and on a silent first sign-in follows the cloud unless the
+   local active profile already holds real data. */
+function mergeSyncProfiles(local,cloud,opts){
+  opts=opts||{};
+  local=local||{schema:2,activeKey:null,profiles:{},updatedAt:0};
+  cloud=cloud||{schema:2,activeKey:null,profiles:{},updatedAt:0};
+  const profiles={},conflicts=[];
+  const keys=[...new Set([...Object.keys(local.profiles||{}),...Object.keys(cloud.profiles||{})])].sort();
+  for(const key of keys){
+    const l=local.profiles[key],c=cloud.profiles[key];
+    if(l&&!c){profiles[key]=l;continue}
+    if(c&&!l){profiles[key]=c;continue}
+    if(JSON.stringify(l.snapshot)===JSON.stringify(c.snapshot)){
+      profiles[key]={snapshot:l.snapshot,updatedAt:Math.max(l.updatedAt||0,c.updatedAt||0)};continue;
+    }
+    if(opts.previouslySynced){
+      profiles[key]=(c.updatedAt||0)>(l.updatedAt||0)?c:l;continue;
+    }
+    if(!syncMeaningful(l.snapshot)){profiles[key]=c;continue}
+    conflicts.push(key);
+    profiles[key]=opts.choice==="cloud"?c:l; /* provisional local until the prompt */
+  }
+  const needsPrompt=conflicts.length>0&&!opts.choice;
+  const localActive=local.activeKey&&profiles[local.activeKey]?local.activeKey:null;
+  const cloudActive=cloud.activeKey&&profiles[cloud.activeKey]?cloud.activeKey:null;
+  let activeKey=null;
+  if(opts.choice==="cloud")activeKey=cloudActive||localActive;
+  else if(opts.choice==="local")activeKey=localActive||cloudActive;
+  else if(opts.previouslySynced){
+    const sideTs=w=>Math.max(w.updatedAt||0,0,
+      ...Object.values(w.profiles||{}).map(e=>e.updatedAt||0));
+    activeKey=sideTs(cloud)>sideTs(local)?(cloudActive||localActive):(localActive||cloudActive);
+  }
+  else if(localActive&&syncMeaningful(local.profiles[localActive].snapshot))activeKey=localActive;
+  else activeKey=cloudActive||localActive;
+  if(!activeKey)activeKey=Object.keys(profiles)[0]||null;
+  return {wrapper:{schema:2,activeKey,profiles},conflicts,needsPrompt};
+}
+function stateFromSyncSnapshot(snap,carry){
+  const st=normalizeState(snap);
+  st.settings={...DEFAULTS.settings,
+    theme:snap.settings&&snap.settings.theme==="light"?"light":"dark",
+    examDate:(snap.settings&&snap.settings.examDate)||"",
+    moasserSeeded:!!(snap.settings&&snap.settings.moasserSeeded),
+    gemini:carry?carry.gemini||"":"",groq:carry?carry.groq||"":""};
+  return st;
+}
+/* Install a merged wrapper as the local datasets. Unchanged datasets keep
+   their existing state object; API keys stay device-global. Returns whether
+   the active dataset visibly changed (caller re-renders only then, so a
+   background merge adopting another profile never disturbs the screen). */
+function applyMergedSyncWrapper(wrapper,uid){
+  const carry={gemini:S.settings.gemini,groq:S.settings.groq};
+  const prevActive=activeDataKey;
+  const prevSnap=prevActive&&profileStates[prevActive]
+    ?JSON.stringify(syncSnapshot(profileStates[prevActive])):null;
+  const nextStates={};
+  for(const [key,entry] of Object.entries(wrapper.profiles)){
+    const existing=profileStates[key];
+    nextStates[key]=existing&&JSON.stringify(syncSnapshot(existing))===JSON.stringify(entry.snapshot)
+      ?existing:stateFromSyncSnapshot(entry.snapshot,carry);
+  }
+  profileStates=nextStates;
+  activeDataKey=wrapper.activeKey&&nextStates[wrapper.activeKey]
+    ?wrapper.activeKey:(Object.keys(nextStates)[0]||null);
+  if(activeDataKey)S=nextStates[activeDataKey];
+  else{S=pendingState||structuredClone(DEFAULTS);pendingState=S}
+  const activeSnap=activeDataKey?JSON.stringify(syncSnapshot(S)):null;
+  const activeChanged=prevActive!==activeDataKey||prevSnap!==activeSnap;
+  if(activeChanged)resetTransientState(prevActive!==activeDataKey);
   suppressSync=true;
-  S={...structuredClone(DEFAULTS),...snap,
-     settings:{...DEFAULTS.settings,theme:(snap.settings&&snap.settings.theme)==="light"?"light":"dark",examDate:(snap.settings&&snap.settings.examDate)||"",moasserSeeded:!!(snap.settings&&snap.settings.moasserSeeded),...keepKeys}};
-  if(!Array.isArray(S.schedule))S.schedule=[];if(!Array.isArray(S.energyDone))S.energyDone=[];
-  try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){}
+  try{persistLocalState(S)}catch(e){}
   suppressSync=false;
-  saveSyncMeta({uid:syncState.user?syncState.user.uid:null,updatedAt:cloudUpdatedAt||Date.now(),lastSyncedAt:Date.now(),paused:false});
-  syncState.lastSyncedAt=Date.now();
-  CURR=null;signupDraft=null;applyTheme();
+  const profileUpdatedAt={};let maxTs=0;
+  for(const [key,entry] of Object.entries(wrapper.profiles)){
+    profileUpdatedAt[key]=entry.updatedAt||0;
+    maxTs=Math.max(maxTs,entry.updatedAt||0);
+  }
+  saveSyncMeta({uid:uid||(syncState.user?syncState.user.uid:null),
+    profileUpdatedAt,updatedAt:maxTs,paused:false});
+  applyTheme();
+  return {activeChanged};
 }
 function syncErrorMessage(e){
   const code=(e&&e.code)||"";
@@ -495,41 +773,137 @@ async function signOutSync(){
   try{await syncBackend.signOut()}catch(e){}
   toast("خرجت من الحساب — بياناتك على الجهاز زي ما هي 👋");
 }
-async function uploadSyncNow(){
+/* Every sync path (reconcile on sign-in, manual, debounced upload after an
+   edit) goes through the same fetch-merge-upload, so uploading can never
+   clobber another profile or another device's newer dataset. */
+let syncMergeInFlight=null,syncMergeQueued=false;
+async function uploadSyncNow(){return syncMergeNow("upload")}
+async function syncMergeNow(source){
+  if(syncMergeInFlight){syncMergeQueued=true;return syncMergeInFlight}
+  const run=doSyncMerge(source);
+  syncMergeInFlight=run;
+  try{return await run}
+  finally{
+    syncMergeInFlight=null;
+    if(syncMergeQueued){
+      syncMergeQueued=false;
+      if(syncState.user&&syncState.ready&&!syncState.paused)scheduleSyncUpload();
+    }
+  }
+}
+async function doSyncMerge(source){
   const user=syncState.user;
   if(!user||!syncBackend||syncState.paused)return false;
-  const snapshot=syncSnapshot(),ts=Date.now();
-  setSyncStatus("syncing","بنرفع بياناتك للحساب…");
-  try{
-    await syncBackend.upload(user.uid,snapshot,ts);
+  const meta0=loadSyncMeta();
+  const previouslySynced=meta0.uid===user.uid&&!!meta0.lastSyncedAt;
+  setSyncStatus(source==="reconcile"?"loading":"syncing",
+    source==="reconcile"?"بنراجع بيانات حسابك…":"بنزامن بياناتك…");
+  let choice=null;
+  for(let attempt=0;attempt<3;attempt++){
+    let cloudDoc;
+    try{cloudDoc=await syncBackend.fetchCloud(user.uid)}
+    catch(e){setSyncStatus("error",syncErrorMessage(e));return false}
     if(!syncState.user||syncState.user.uid!==user.uid)return false;
-    saveSyncMeta({uid:user.uid,updatedAt:ts,lastSyncedAt:ts,paused:false});
-    syncState.lastSyncedAt=ts;
-    setSyncStatus("synced");
+    const revisionAtFetch=localRevision;
+    const cloudWrapper=parseCloudSyncWrapper(cloudDoc);
+    let localWrapper=buildLocalSyncWrapper();
+    /* A meaningful profile-less legacy state has no dataset key yet. If the
+       account already holds profiles and this is a first sign-in, it is a
+       conflict like any other: choosing local adopts it into the account's
+       active profile, choosing cloud discards it. With no cloud data it
+       simply stays pending until a profile is chosen. */
+    const pendingSnap=pendingState?syncSnapshot(pendingState):null;
+    const pendingMeaningful=!!(pendingSnap&&syncMeaningful(pendingSnap));
+    const cloudHasProfiles=!!(cloudWrapper&&Object.keys(cloudWrapper.profiles).length);
+    const pendingConflict=pendingMeaningful&&cloudHasProfiles&&!previouslySynced;
+    let pendingAdoptKey=null;
+    if(pendingConflict&&choice==="local"){
+      pendingAdoptKey=cloudWrapper.activeKey;
+      const cloudProfile=cloudWrapper.profiles[pendingAdoptKey].snapshot.profile;
+      localWrapper={...localWrapper,activeKey:pendingAdoptKey,profiles:{...localWrapper.profiles,
+        [pendingAdoptKey]:{snapshot:{...pendingSnap,profile:cloudProfile},
+          updatedAt:loadSyncMeta().updatedAt||Date.now()}}};
+    }
+    const merged=mergeSyncProfiles(localWrapper,cloudWrapper,{previouslySynced,choice});
+    if(merged.needsPrompt||(pendingConflict&&!choice)){
+      setSyncStatus("choice","لقينا بيانات على الحساب وبيانات على الجهاز ده — اختار اللي نكمل بيه.");
+      const localSummary=localWrapper.activeKey&&localWrapper.profiles[localWrapper.activeKey]
+        ?localWrapper.profiles[localWrapper.activeKey].snapshot:pendingSnap;
+      const cloudSummary=cloudWrapper.activeKey&&cloudWrapper.profiles[cloudWrapper.activeKey]
+        ?cloudWrapper.profiles[cloudWrapper.activeKey].snapshot:null;
+      choice=await showSyncChoiceModal(cloudSummary,localSummary,cloudWrapper,localWrapper);
+      if(!syncState.user||syncState.user.uid!==user.uid)return false;
+      if(choice==="later"){
+        syncState.paused=true;syncState.ready=true;syncState.reconciledUid=user.uid;
+        saveSyncMeta({uid:user.uid,paused:true});
+        setSyncStatus("paused","المزامنة واقفة — بيانات الجهاز والحساب زي ما هما. دوس «مزامنة دلوقتي» وقت ما تحب تختار.");
+        return false;
+      }
+      continue; /* re-fetch and re-merge with the choice applied to conflicts */
+    }
+    if(localRevision!==revisionAtFetch)continue; /* edited while we waited: merge fresh */
+    const wrapper=merged.wrapper;
+    if(!Object.keys(wrapper.profiles).length){
+      syncState.ready=true;syncState.reconciledUid=user.uid;
+      saveSyncMeta({uid:user.uid,paused:false});
+      setSyncStatus("synced","لسه مفيش بيانات على الحساب — أول ما تبدأ مذاكرة هتتزامن لوحدها.");
+      return true;
+    }
+    if(pendingState&&(!pendingMeaningful||choice==="cloud"||pendingAdoptKey))pendingState=null;
+    const applied=applyMergedSyncWrapper(wrapper,user.uid);
+    syncState.ready=true;syncState.reconciledUid=user.uid;
+    const needsUpload=!cloudWrapper||syncWrapperJSON(wrapper)!==syncWrapperJSON(cloudWrapper);
+    let docTs=cloudWrapper?cloudWrapper.updatedAt||0:0;
+    if(needsUpload){
+      docTs=Date.now();
+      try{await syncBackend.upload(user.uid,syncWrapperForUpload(wrapper),docTs)}
+      catch(e){
+        setSyncStatus("error",syncErrorMessage(e));
+        if(applied.activeChanged)render();
+        return false;
+      }
+      if(!syncState.user||syncState.user.uid!==user.uid)return false;
+    }
+    /* Preserve stamps of any edit made while the upload was in flight; its
+       debounced save already scheduled the follow-up merge. */
+    const metaNow=loadSyncMeta();
+    const profileUpdatedAt={...(metaNow.profileUpdatedAt||{})};
+    for(const [k,e] of Object.entries(wrapper.profiles))
+      profileUpdatedAt[k]=Math.max(profileUpdatedAt[k]||0,e.updatedAt||0);
+    saveSyncMeta({uid:user.uid,profileUpdatedAt,
+      updatedAt:Math.max(docTs,0,...Object.values(profileUpdatedAt)),
+      lastSyncedAt:Date.now(),paused:false});
+    syncState.lastSyncedAt=Date.now();
+    setSyncStatus("synced",applied.activeChanged?"جبنا أحدث بيانات من حسابك ✅":"");
+    if(applied.activeChanged){toast("اتزامنت بيانات حسابك ☁️");render()}
     return true;
-  }catch(e){setSyncStatus("error",syncErrorMessage(e));return false}
+  }
+  scheduleSyncUpload(); /* kept changing under us; try again shortly */
+  return true;
 }
 function scheduleSyncUpload(){
   if(suppressSync||!syncState.user||!syncState.ready||syncState.paused)return;
   clearTimeout(syncUploadTimer);
   syncUploadTimer=setTimeout(()=>{uploadSyncNow()},1500); /* debounce bursts of save() */
 }
-function syncSummaryHTML(title,snap){
+function syncSummaryHTML(title,snap,profileCount){
   const n=a=>Array.isArray(a)?a.length:0;
   return '<div class="box"><b>'+esc(title)+"</b>"
     +(snap&&snap.profile?esc(snap.profile.name||"")+"<br>":"")
     +'<span class="muted small">مهام '+n(snap&&snap.tasks)+" • متراكم "+n(snap&&snap.backlog)
     +" • كلمات "+n(snap&&snap.words)+" • درجات "+n(snap&&snap.scores)
-    +" • أخطاء "+n(snap&&snap.mistakes)+"</span></div>";
+    +" • أخطاء "+n(snap&&snap.mistakes)
+    +(profileCount>1?"<br>بروفايلات محفوظة: "+profileCount:"")+"</span></div>";
 }
-function showSyncChoiceModal(cloudSnap,localSnap){
+function showSyncChoiceModal(cloudSnap,localSnap,cloudWrapper,localWrapper){
   return new Promise(resolve=>{
     const z=$("#sync-modal-zone");
     z.innerHTML='<div class="modal-overlay" role="dialog" aria-modal="true" aria-label="اختيار بيانات المزامنة">'
       +'<div class="modal-card glass rise"><h2>☁️ لقينا بيانات في مكانين</h2>'
-      +'<p class="muted" style="line-height:1.95;margin:0">حسابك عليه بيانات محفوظة، والجهاز ده عليه بيانات مختلفة. اختار اللي هنكمل بيه — التانية هتتستبدل.</p>'
-      +'<div class="sync-compare">'+syncSummaryHTML("📱 بيانات الجهاز ده",localSnap)
-      +syncSummaryHTML("☁️ بيانات الحساب",cloudSnap)+"</div>"
+      +'<p class="muted" style="line-height:1.95;margin:0">حسابك عليه بيانات محفوظة، والجهاز ده عليه بيانات مختلفة لنفس السنة/الشعبة. اختار اللي هنكمل بيه للبروفايل المتعارض ده — وباقي البروفايلات هتفضل موجودة من الناحيتين.</p>'
+      +'<div class="sync-compare">'
+      +syncSummaryHTML("📱 بيانات الجهاز ده",localSnap,localWrapper?Object.keys(localWrapper.profiles).length:1)
+      +syncSummaryHTML("☁️ بيانات الحساب",cloudSnap,cloudWrapper?Object.keys(cloudWrapper.profiles).length:1)+"</div>"
       +'<div class="stack" style="gap:11px">'
       +'<button class="btn block press" id="sync-use-cloud">استخدم بيانات الحساب</button>'
       +'<button class="btn ghost block press" id="sync-use-local">ارفع بيانات الجهاز ده</button>'
@@ -552,45 +926,7 @@ async function reconcileSync(){
     setSyncStatus("paused","المزامنة واقفة باختيارك — دوس «مزامنة دلوقتي» لو عايز ترجعها.");
     return;
   }
-  setSyncStatus("loading","بنراجع بيانات حسابك…");
-  let cloud;
-  try{cloud=await syncBackend.fetchCloud(user.uid)}
-  catch(e){setSyncStatus("error",syncErrorMessage(e));return} /* manual sync retries */
-  if(!syncState.user||syncState.user.uid!==user.uid)return;
-  const localSnap=syncSnapshot(),cloudSnap=cloud?cloud.snapshot:null;
-  const decision=syncDecide(localSnap,cloudSnap,{
-    previouslySynced:meta.uid===user.uid&&!!meta.lastSyncedAt,
-    localUpdatedAt:meta.updatedAt||0,cloudUpdatedAt:cloud?cloud.updatedAt:0});
-  if(decision==="prompt"){
-    setSyncStatus("choice","لقينا بيانات على الحساب وبيانات على الجهاز ده — اختار اللي نكمل بيه.");
-    const choice=await showSyncChoiceModal(cloudSnap,localSnap);
-    if(!syncState.user||syncState.user.uid!==user.uid)return;
-    syncState.ready=true;syncState.reconciledUid=user.uid;
-    if(choice==="later"){
-      syncState.paused=true;saveSyncMeta({uid:user.uid,paused:true});
-      setSyncStatus("paused","المزامنة واقفة — بيانات الجهاز والحساب زي ما هما. دوس «مزامنة دلوقتي» وقت ما تحب تختار.");
-      return;
-    }
-    if(choice==="cloud"){
-      applyCloudSnapshot(cloudSnap,cloud.updatedAt);
-      setSyncStatus("synced","جبنا بيانات حسابك على الجهاز ده ✅");
-      toast("اتزامنت بيانات حسابك ☁️");render();return;
-    }
-    await uploadSyncNow();return;
-  }
-  syncState.ready=true;syncState.reconciledUid=user.uid;
-  if(decision==="none"){
-    setSyncStatus("synced","لسه مفيش بيانات على الحساب — أول ما تبدأ مذاكرة هتتزامن لوحدها.");
-  }else if(decision==="same"){
-    saveSyncMeta({uid:user.uid,updatedAt:cloud.updatedAt,lastSyncedAt:Date.now(),paused:false});
-    syncState.lastSyncedAt=Date.now();setSyncStatus("synced");
-  }else if(decision==="use-cloud"){
-    applyCloudSnapshot(cloudSnap,cloud.updatedAt);
-    setSyncStatus("synced","جبنا بيانات حسابك على الجهاز ده ✅");
-    toast("اتزامنت بيانات حسابك ☁️");render();
-  }else{ /* upload */
-    await uploadSyncNow();
-  }
+  await syncMergeNow("reconcile");
 }
 async function manualSync(){
   const user=syncState.user;
@@ -602,23 +938,7 @@ async function manualSync(){
     await reconcileSync();
     return;
   }
-  setSyncStatus("syncing","بنزامن دلوقتي…");
-  let cloud;
-  try{cloud=await syncBackend.fetchCloud(user.uid)}
-  catch(e){setSyncStatus("error",syncErrorMessage(e));return}
-  if(!syncState.user||syncState.user.uid!==user.uid)return;
-  if(!cloud){await uploadSyncNow();return}
-  const meta=loadSyncMeta();
-  if(JSON.stringify(syncSnapshot())===JSON.stringify(cloud.snapshot)){
-    saveSyncMeta({uid:user.uid,updatedAt:cloud.updatedAt,lastSyncedAt:Date.now(),paused:false});
-    syncState.lastSyncedAt=Date.now();setSyncStatus("synced");toast("متزامن خلاص ✅");return;
-  }
-  if((cloud.updatedAt||0)>(meta.updatedAt||0)){ /* last-write-wins */
-    applyCloudSnapshot(cloud.snapshot,cloud.updatedAt);
-    setSyncStatus("synced","جبنا أحدث بيانات من حسابك ✅");
-    toast("اتزامنت بيانات حسابك ☁️");render();return;
-  }
-  if(await uploadSyncNow())toast("اتزامنت بياناتك ☁️");
+  if(await syncMergeNow("manual"))toast("اتزامنت بياناتك ☁️");
 }
 async function deleteCloudData(){
   const user=syncState.user;
@@ -730,9 +1050,10 @@ function filterSubjects(subjects){
 }
 let CURR=null; /* current profile subjects (filtered) */
 async function ensureCurriculum(){
-  if(CURR&&CURR._key===S.profile.key)return CURR;
+  const currKey=S.profile.key+"|"+(S.profile.spec||"")+"|"+(S.profile.section||"");
+  if(CURR&&CURR._key===currKey)return CURR;
   const data=await loadCurriculum(S.profile.key);
-  CURR={subjects:filterSubjects(data.subjects),_key:S.profile.key};
+  CURR={subjects:filterSubjects(data.subjects),_key:currKey};
   return CURR;
 }
 function subjectById(id){return CURR?CURR.subjects.find(s=>s.id===id):null}
@@ -834,21 +1155,31 @@ let moasserSeeding=false;
 function wordKey(w){return String(w).toLowerCase().replace(/\s+/g," ").replace(/ \(/g,"(").trim()}
 async function ensureMoasserWords(){
   if(moasserSeeding||!S.profile||S.profile.grade!==3||S.settings.moasserSeeded)return;
+  const targetKey=activeDataKey;
   moasserSeeding=true;
   try{
     const data=await fetchJSON("data/words-3.json");
-    const have=new Set(S.words.map(w=>wordKey(w.w)));
+    const target=targetKey?profileStates[targetKey]:S;
+    if(!target||!target.profile||target.profile.grade!==3||target.settings.moasserSeeded)return;
+    const have=new Set(target.words.map(w=>wordKey(w.w)));
     const todayE=epochDayOfKey(todayKey());
     const fresh=(data.words||[]).filter(x=>{const k=wordKey(x.w);
       if(have.has(k))return false;have.add(k);return true});
-    fresh.forEach((x,i)=>S.words.push({
+    fresh.forEach((x,i)=>target.words.push({
       id:"word-moasser-"+wordKey(x.w).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),
       w:x.w,m:x.m,known:false,box:0,dueDay:todayE+Math.floor(i/15),unit:x.unit||""}));
-    S.settings.moasserSeeded=true;save();
-    toast("اتضاف بنك كلمات المعاصر: ٦٢٧ كلمة، ١٥ جديدة كل يوم 🔤");
-    render();
+    target.settings.moasserSeeded=true;
+    if(activeDataKey===targetKey){
+      save();
+      toast("اتضاف بنك كلمات المعاصر: ٦٢٧ كلمة، ١٥ جديدة كل يوم 🔤");
+      render();
+    }else{
+      /* switched away mid-download: seed that dataset quietly */
+      try{persistLocalState(S)}catch(e){}
+      touchSyncMeta(targetKey);scheduleSyncUpload();
+    }
   }catch(e){/* offline: retry next render */}
-  moasserSeeding=false;
+  finally{moasserSeeding=false}
 }
 async function render(){
   applyTheme();
@@ -939,9 +1270,8 @@ function renderSignup(changing=false){
     const p={name:d.name.trim(),grade:d.grade,system:d.grade===3?"general":d.system,
       track:d.track||null,spec:d.spec||null,section:d.section||null};
     p.key=profileKey(p);
-    const changedProfile=!S.profile||S.profile.key!==p.key;
-    S.profile=p;save();signupDraft=null;
-    if(changedProfile)CURR=null;
+    switchToProfile(p); /* each profile keeps its own progress/exams dataset */
+    signupDraft=null;
     /* Changing an existing profile, or already signed in: straight in.
        A brand-new signup gets the optional Google sign-in step first. */
     if(changing||syncState.user){
@@ -1779,7 +2109,10 @@ async function viewProgress(view){
   const mins=days.map(d=>S.sessions.filter(x=>x.date===d).reduce((a,x)=>a+(x.minutes||0),0));
   const maxMin=Math.max(10,...mins);
   const dayName=d=>new Intl.DateTimeFormat("ar-EG",{weekday:"short"}).format(new Date(d+"T12:00:00"));
-  const mcqMistakes=S.mistakes.filter(m=>Array.isArray(m.options)&&m.options.length);
+  const mistakePool=mistakeExamPool(S.mistakes);
+  const mcqMistakes=mistakePool.filter(x=>x.kind==="mcq").length;
+  const reviewMistakes=mistakePool.length-mcqMistakes;
+  const excludedMistakes=S.mistakes.length-mistakePool.length;
   view.innerHTML='<h1 class="page rise">📈 تقدمي</h1>'
     +'<p class="lede rise">شوف وصلت لفين في منهجك، ودرجاتك، وأخطائك اللي هتتعلم منها.</p>'
     +'<div class="grid progress-grid">'
@@ -1804,7 +2137,10 @@ async function viewProgress(view){
     +"</section>"
     +'<section class="card glass rise rise3" style="grid-column:1/-1"><h2>❌ أخطائي ('+S.mistakes.length+")</h2>"
     +(S.mistakes.length
-      ?'<button class="btn press" id="mistake-exam" '+(mcqMistakes.length?"":"disabled")+">امتحان من أخطائك ("+mcqMistakes.length+" سؤال اختيارات)</button>"
+      ?'<button class="btn press" id="mistake-exam" '+(mistakePool.length?"":"disabled")+">امتحان من أخطائك ("+mistakePool.length+" سؤال"
+       +(mcqMistakes&&reviewMistakes?": "+mcqMistakes+" اختيارات و"+reviewMistakes+" مراجعة"
+         :mcqMistakes?" اختيارات":" مراجعة")+')</button>'
+       +(excludedMistakes?'<p class="small faint" style="line-height:1.9">وفيه '+excludedMistakes+' خطأ من غير إجابة أو اختيارات متسجلة، فمش هيدخل الامتحان.</p>':"")
        +[...S.mistakes].reverse().map(m=>'<div class="list-item"><div class="txt">'
          +'<div style="line-height:1.9">'+fmt(m.q)+"</div>"
          +'<div class="faint small">'+esc(m.subjectName||"")+(m.lesson?" • "+esc(m.lesson):"")
@@ -1859,7 +2195,7 @@ function viewSettings(view){
     +'<p class="muted" style="line-height:1.95">عندك مشكلة أو اقتراح؟ كلّمنا على واتساب.</p>'
     +'<a class="btn green press" href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">الدعم الفني: <span dir="ltr">@Ziadel7assan</span></a>'
     +'<h2 style="margin-top:26px">🗑️ تصفير البيانات</h2>'
-    +'<p class="muted small" style="line-height:1.95">يمسح كل حاجة: مهامك ومتراكمك وكلماتك ودرجاتك وأخطائك، وتبدأ من الأول.</p>'
+    +'<p class="muted small" style="line-height:1.95">يمسح كل حاجة في كل البروفايلات: مهامك ومتراكمك وكلماتك ودرجاتك وأخطائك، وتبدأ من الأول.</p>'
     +'<button class="btn danger press" id="reset-data">امسح كل بياناتي</button></section>'
     +"</div>";
   bindSyncCard();
@@ -1892,14 +2228,13 @@ function viewSettings(view){
   $("#backup-import").onclick=()=>{
     const txt=$("#backup-text").value.trim();
     if(!txt){toast("الصق نص النسخة الاحتياطية الأول");return}
-    if(!confirm("الاستيراد هيستبدل بياناتك الحالية. متأكد؟"))return;
+    if(!confirm("الاستيراد هيستبدل بيانات البروفايل اللي في النسخة. لو النسخة لسنة/شعبة مختلفة هتتخزن لوحدها وهننقلك ليها من غير ما نمسح بروفايلك الحالي. متأكد؟"))return;
     try{importBackup(txt);toast("اتستوردت النسخة بنجاح ✅");CURR=null;go("today")}
     catch(e){toast("النص ده مش نسخة احتياطية سليمة ❌")}};
   $("#reset-data").onclick=()=>{
     if(!confirm("متأكد؟ كل بياناتك هتتمسح ومش هترجع."))return;
     if(!confirm("آخر تأكيد: نمسح كل حاجة ونبدأ من الصفر؟"))return;
-    localStorage.removeItem(LS_KEY);S=structuredClone(DEFAULTS);CURR=null;signupDraft=null;
-    if(syncState.user){syncState.paused=true;saveSyncMeta({uid:syncState.user.uid,paused:true})}
+    resetAllProfileData(); /* every profile dataset, not just the active one */
     toast("اتمسح كل حاجة — بداية جديدة 🌱");render()};
 }
 function exportBackup(){
@@ -1911,8 +2246,28 @@ function importBackup(txt){
   const data=parsed&&parsed.data?parsed.data:parsed;
   if(!data||typeof data!=="object"||!("profile" in data))throw new Error("bad backup");
   const keepKeys={gemini:S.settings.gemini,groq:S.settings.groq};
-  S={...structuredClone(DEFAULTS),...data,settings:{...DEFAULTS.settings,...(data.settings||{}),...keepKeys}};
-  save();applyTheme();
+  if(!data.profile){
+    /* profile-less backup: pending, adopted into the next chosen profile;
+       other profile datasets stay untouched */
+    pendingState=normalizeState(data);
+    pendingState.settings={...pendingState.settings,...keepKeys};
+    if(activeDataKey)profileStates[activeDataKey]=S;
+    activeDataKey=null;S=pendingState;
+    resetTransientState();save();applyTheme();
+    return;
+  }
+  const prof={...data.profile,grade:+data.profile.grade};
+  prof.key=profileKey(prof);
+  const key=dataKeyForProfile(prof);
+  if(!key)throw new Error("bad backup profile");
+  const imported=normalizeState(data);
+  imported.profile=prof;
+  imported.settings={...imported.settings,...keepKeys};
+  if(activeDataKey)profileStates[activeDataKey]=S;
+  /* A backup for another profile becomes that profile's dataset and we
+     switch to it; the current profile's data is not overwritten. */
+  installActiveState(key,imported);
+  save();seedStarterTasks();ensureMoasserWords();applyTheme();
 }
 
 /* ================= exams: shared ================= */
@@ -2265,49 +2620,153 @@ async function gradeEssay(q,answer){
   }
 }
 
-/* ================= exam from mistakes ================= */
+/* ================= exam from mistakes =================
+   Built from the current profile dataset's recorded mistakes only.
+   A mistake becomes an MCQ when it carries enough data to rebuild the
+   options (options/choices + a correct index, or a correct text matching
+   one option). Otherwise, if a correction is recorded (correct text, model
+   answer, model points, or the missed-points explanation essay mistakes
+   carry), it becomes a review card: question -> reveal the correction ->
+   self-grade. A mistake with neither cannot be examined honestly and is
+   excluded (progress says how many). Solving one (MCQ correct or review
+   «عرفتها») removes it from «أخطائي»; still getting it wrong keeps it and
+   stamps reviewCount/lastReviewedAt so the review state is tracked. */
+function mistakeCorrectionText(m){
+  if(!m)return "";
+  if(m.correctText)return String(m.correctText);
+  if(m.modelAnswer)return String(m.modelAnswer);
+  if(m.correctAnswer)return String(m.correctAnswer);
+  if(Array.isArray(m.points)&&m.points.length)
+    return m.points.map(pt=>typeof pt==="string"?pt:(pt&&pt.point)||"").filter(Boolean).join(" • ");
+  return "";
+}
+function mistakeExamKind(m){
+  if(!m||!m.q)return null;
+  const options=Array.isArray(m.options)?m.options
+    :(Array.isArray(m.choices)?m.choices:null);
+  if(options&&options.length>=2&&options.every(o=>String(o??"").trim()!=="")){
+    let correct=[m.correct,m.correctIndex,m.answerIndex].find(v=>Number.isInteger(v));
+    if((correct===undefined||correct<0||correct>=options.length)&&mistakeCorrectionText(m)){
+      const idx=options.findIndex(o=>norm(o)===norm(mistakeCorrectionText(m)));
+      if(idx>=0)correct=idx;
+    }
+    if(correct!==undefined&&correct>=0&&correct<options.length)
+      return {kind:"mcq",options,correct};
+  }
+  const correction=mistakeCorrectionText(m)||(m.explanation?String(m.explanation):"");
+  if(correction.trim())return {kind:"review",correction};
+  return null;
+}
+function mistakeExamPool(mistakes){
+  return (mistakes||[]).map(m=>{
+    const k=mistakeExamKind(m);
+    return k?{mistake:m,...k}:null;
+  }).filter(Boolean);
+}
+function mistakeExamScore(items,answers,selfGrades){
+  return items.filter((it,i)=>it.kind==="mcq"
+    ?answers[i]===it.correct:selfGrades[i]==="known").length;
+}
 let mistakeExamState=null;
 function renderMistakeExam(){
   const app=$("#app");
   if(!mistakeExamState){
-    const pool=S.mistakes.filter(m=>Array.isArray(m.options)&&m.options.length);
-    mistakeExamState={questions:shuffle(pool).slice(0,20),answers:{},phase:"run"};
+    mistakeExamState={items:shuffle(mistakeExamPool(S.mistakes)).slice(0,20),
+      answers:{},revealed:{},selfGrades:{},phase:"run",startedAt:Date.now()};
   }
-  const st=mistakeExamState,qs=st.questions,done=st.phase==="result";
-  const score=done?qs.filter((q,i)=>st.answers[i]===q.correct).length:0;
+  const st=mistakeExamState,items=st.items,done=st.phase==="result";
+  const score=mistakeExamScore(items,st.answers,st.selfGrades);
+  const answered=items.filter((it,i)=>it.kind==="mcq"
+    ?st.answers[i]!==undefined:!!st.selfGrades[i]).length;
+  const remaining=done?mistakeExamPool(S.mistakes).length:0;
   app.innerHTML=examShell('<button class="back-btn press" id="me-back">→ ارجع لتقدمي</button>'
     +'<h1 class="page">❌ امتحان من أخطائك</h1>'
-    +'<p class="lede">نفس الأسئلة اللي غلطت فيها — ورينا اتعلمت منها ولا لسه.</p>'
-    +(done?'<section class="card glass score-hero rise"><div class="big-score num">'+score+" / "+qs.length+"</div>"
-      +'<p class="muted">'+(score===qs.length?"صلّحت كل أخطائك! 🏆":"اللي لسه بتغلط فيه هيفضل في «أخطائي» تراجعه تاني.")+"</p></section>":"")
-    +(qs.length?'<div class="exam-list" style="margin-top:16px">'
-      +qs.map((q,i)=>{const sel=st.answers[i];
+    +'<p class="lede">نفس الأسئلة اللي غلطت فيها في البروفايل ده — اختيارات زي ما هي، والمقالي بطاقة مراجعة: فكّر، اكشف التصحيح، وقيّم نفسك بصراحة.</p>'
+    +(done&&items.length?'<section class="card glass score-hero rise"><div class="big-score num">'+score+" / "+items.length+"</div>"
+      +'<p class="muted">'+(score===items.length?"صلّحت كل أخطائك! 🏆":"اللي لسه بتغلط فيه هيفضل في «أخطائي» تراجعه تاني.")+"</p>"
+      +(remaining?'<button class="btn press" id="me-again">امتحان جديد من أخطائك ('+remaining+' سؤال)</button>':"")
+      +"</section>"
+      :items.length?'<div class="exam-head glass rise"><div class="row"><b class="grow">خلصت '+answered+" من "+items.length+"</b>"
+       +'<span class="badge num">'+Math.round(answered/items.length*100)+'%</span></div>'
+       +'<div class="progress" style="margin-top:10px"><i style="width:'+(answered/items.length*100)+'%"></i></div></div>':"")
+    +(items.length?'<div class="exam-list" style="margin-top:16px">'
+      +items.map((it,i)=>{
+        const m=it.mistake,sel=st.answers[i];
+        const solved=it.kind==="mcq"?sel===it.correct:st.selfGrades[i]==="known";
+        let body="";
+        if(it.kind==="mcq"){
+          body='<div class="options">'+it.options.map((op,oi)=>{
+              let cls="option press";
+              if(done&&oi===it.correct)cls+=" correct";
+              else if(done&&oi===sel)cls+=" wrong";
+              else if(!done&&oi===sel)cls+=" sel";
+              return '<button class="'+cls+'" data-me-answer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
+                +'<span class="letter">'+["أ","ب","ج","د","هـ","و"][oi]+"</span><span>"+fmt(op)+"</span></button>"}).join("")
+            +"</div>"
+            +(done&&m.explanation?'<div class="explain">💡 '+fmt(m.explanation)+"</div>":"");
+        }else{
+          const revealed=done||st.revealed[i];
+          const correctionText=mistakeCorrectionText(m);
+          body=revealed
+            ?'<div class="model-answer"><b>التصحيح:</b> '
+             +fmt(correctionText||m.explanation||it.correction)
+             +(correctionText&&m.explanation&&m.explanation!==correctionText
+               ?'<div style="margin-top:8px">💡 '+fmt(m.explanation)+"</div>":"")
+             +"</div>"
+             +(done?"":'<div class="row" style="margin-top:14px">'
+               +'<button class="btn green press grow'+(st.selfGrades[i]==="known"?"":" ghost")+'" data-me-grade="'+i+':known">عرفتها ✅</button>'
+               +'<button class="btn press grow'+(st.selfGrades[i]==="unknown"?"":" ghost")+'" data-me-grade="'+i+':unknown">لسه بتغلط ❌</button></div>')
+            :'<button class="btn ghost press" data-me-reveal="'+i+'">👁️ اكشف التصحيح</button>'
+             +'<p class="small faint" style="line-height:1.9">جاوب في دماغك أو على ورقة الأول، وبعدين اكشف وقيّم نفسك.</p>';
+        }
         return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"
-        +'<span class="badge">'+esc(q.subjectName||"")+"</span></div>"
-        +'<p class="qtext">'+fmt(q.q)+"</p>"
-        +'<div class="options">'+q.options.map((op,oi)=>{
-            let cls="option press";
-            if(done&&oi===q.correct)cls+=" correct";
-            else if(done&&oi===sel)cls+=" wrong";
-            else if(!done&&oi===sel)cls+=" sel";
-            return '<button class="'+cls+'" data-me-answer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
-              +'<span class="letter">'+["أ","ب","ج","د","هـ","و"][oi]+"</span><span>"+fmt(op)+"</span></button>"}).join("")
+        +(m.subjectName?'<span class="badge">'+esc(m.subjectName)+"</span>":"")
+        +(m.lesson?'<span class="badge">'+esc(m.lesson)+"</span>":"")
+        +'<span class="badge">'+(it.kind==="mcq"?"اختيارات":"مراجعة")+"</span>"
+        +(done?'<span class="badge">'+(solved?"اتصلحت ✅":"لسه ❌")+"</span>":"")
         +"</div>"
-        +(done&&q.explanation?'<div class="explain">💡 '+fmt(q.explanation)+"</div>":"")
-        +"</article>"}).join("")+"</div>"
+        +'<p class="qtext">'+fmt(m.q)+"</p>"
+        +(m.source?'<p class="src">المصدر: '+esc(m.source)+"</p>":"")
+        +body+"</article>"}).join("")+"</div>"
       +(done?"":'<button class="btn block press" id="me-submit" style="margin-top:20px;min-height:58px;font-size:18px">سلّم الامتحان ✓</button>')
-      :'<div class="card glass empty rise"><span class="big">🌟</span>مفيش أخطاء اختيارات لسه — حل امتحانات من «الدروس» وأخطائك هتتجمع هنا.</div>'));
+      :'<div class="card glass empty rise"><span class="big">🌟</span>'
+       +(S.mistakes.length
+         ?"أخطائك المسجلة مفيهاش إجابة أو اختيارات كفاية عشان تتعمل امتحان — حل امتحانات من «الدروس» وأخطائك الجاية هتتجمع هنا."
+         :"مفيش أخطاء لسه في البروفايل ده — حل امتحانات من «الدروس» وأخطائك هتتجمع هنا.")
+       +"</div>"));
   bindShell();
   $("#me-back").onclick=()=>{mistakeExamState=null;go("progress")};
+  const again=$("#me-again");
+  if(again)again.onclick=()=>{mistakeExamState=null;renderMistakeExam();window.scrollTo(0,0)};
   $$("[data-me-answer]").forEach(b=>b.onclick=()=>{
-    const[i,oi]=b.dataset.meAnswer.split(":").map(Number);st.answers[i]=oi;renderMistakeExam()});
+    const[i,oi]=b.dataset.meAnswer.split(":").map(Number);
+    st.answers[i]=oi;renderMistakeExam()});
+  $$("[data-me-reveal]").forEach(b=>b.onclick=()=>{
+    st.revealed[+b.dataset.meReveal]=true;renderMistakeExam()});
+  $$("[data-me-grade]").forEach(b=>b.onclick=()=>{
+    const[i,g]=b.dataset.meGrade.split(":");
+    st.selfGrades[+i]=g;renderMistakeExam()});
   const submit=$("#me-submit");
   if(submit)submit.onclick=()=>{
-    qs.forEach((q,i)=>{
-      if(st.answers[i]===q.correct)S.mistakes=S.mistakes.filter(m=>m.id!==q.id);
+    const unanswered=items.length-answered;
+    if(unanswered>0&&!confirm("لسه فيه "+unanswered+" سؤال من غير إجابة/تقييم. تسلّم برضه؟"))return;
+    items.forEach((it,i)=>{
+      const solved=it.kind==="mcq"?st.answers[i]===it.correct:st.selfGrades[i]==="known";
+      if(solved){
+        S.mistakes=S.mistakes.filter(m=>m.id!==it.mistake.id);
+      }else{
+        const m=S.mistakes.find(x=>x.id===it.mistake.id);
+        if(m){
+          m.reviewCount=(m.reviewCount||0)+1;
+          m.lastReviewedAt=todayKey();
+          m.reviewStreak=0;
+          if(it.kind==="mcq"){m.options=it.options;m.correct=it.correct}
+        }
+      }
     });
-    S.scores.push({id:uid(),title:"امتحان من أخطائك",
-      score:qs.filter((q,i)=>st.answers[i]===q.correct).length,total:qs.length,date:todayKey(),kind:"mistakes"});
+    S.scores.push({id:uid(),title:"امتحان من أخطائك",score,total:items.length,
+      date:todayKey(),kind:"mistakes"});
+    logSession(Math.max(1,Math.round((Date.now()-st.startedAt)/60000)));
     save();st.phase="result";renderMistakeExam();window.scrollTo(0,0)};
 }
 
@@ -2355,7 +2814,7 @@ try{
       return {snapshot:parsed,updatedAt:typeof d.updatedAt==="number"?d.updatedAt:0};
     },
     upload:(uid,snapshot,updatedAt)=>setDoc(doc(db,"users",uid),
-      {state:JSON.stringify(snapshot),updatedAt:updatedAt,schema:1}),
+      {state:JSON.stringify(snapshot),updatedAt:updatedAt,schema:(snapshot&&snapshot.schema)||1}),
     deleteCloud:uid=>deleteDoc(doc(db,"users",uid))
   };
   if(window.__mozSync){

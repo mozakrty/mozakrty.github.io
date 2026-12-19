@@ -2008,7 +2008,7 @@ function viewSubject(view,subjectId){
     +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
     +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
       +(u.term?'<span class="badge">'+esc(u.term)+"</span>":"")+"</div>"
-      +(S.profile.grade===3&&(u.lessons||[]).length?'<div class="card glass" style="margin:10px 0;padding:14px"><h3 style="margin:0">🏆 امتحان شامل على الباب</h3><p class="muted small">اختياري + مقالي — من كل دروس الباب، أسئلة بتتجدد</p><div class="action-grid"><button class="btn press" data-chapter-exam data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">📝 شامل اختياري</button><button class="btn violet press" data-chapter-essay data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">✍️ شامل مقالي</button></div></div>':"")
+      +(S.profile.grade===3&&(u.lessons||[]).length?'<div class="card glass" style="margin:10px 0;padding:14px"><h3 style="margin:0">🏆 امتحان شامل على الباب</h3><p class="muted small">42 اختياري + 42 مقالي — معتمدة من الوزارة فقط لا غير، من كل دروس الباب، ومفيش سؤال شبه التاني</p><div class="action-grid"><button class="btn press" data-chapter-exam data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">📝 شامل اختياري 42</button><button class="btn violet press" data-chapter-essay data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">✍️ شامل مقالي 42</button></div></div>':"")
       +((u.lessons||[]).length?"":'<div class="muted small">دروسها قريباً</div>')
       +(u.lessons||[]).map(l=>{const done=S.done.includes(lessonKey(s.id,u.name,l.t));
         return '<button class="lesson-row press '+(done?"done-l":"")+'" data-open-lesson data-sid="'+esc(s.id)
@@ -2467,6 +2467,159 @@ function markSeen(subjectId,lesson,kind,questions){
   /* pool exhausted: reset so the next exam renews from scratch */
   S.seen[k]=[...set];
 }
+/* Chapter comprehensive exam (v5.2): 42 MCQ + 42 essay, Ministry-
+   approved ONLY, balanced across lessons, unseen first, no similar
+   stems within or across sections; essay shortfall converted from
+   approved MCQ (problems first), labelled. Honest maximum where a
+   chapter cannot reach 42+42 dissimilar approved questions. */
+const CHAPTER_TARGET=42;
+function stemNorm(s){return norm(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d))
+  .replace(/[^\p{L}\p{N}\s.]/gu," ").replace(/\s+/g," ").trim()}
+function stemsSimilar(a,b){
+  const sa=stemNorm(a),sb=stemNorm(b);
+  if(!sa||!sb)return false;
+  if(sa===sb)return true;
+  const ta=new Set(sa.split(" ")),tb=new Set(sb.split(" "));
+  if(Math.min(ta.size,tb.size)<4)return ta.size===tb.size&&[...ta].every(x=>tb.has(x));
+  let inter=0;ta.forEach(x=>{if(tb.has(x))inter++});
+  if(inter===Math.min(ta.size,tb.size)&&Math.min(ta.size,tb.size)>=5)return true;
+  const union=new Set([...ta,...tb]).size;
+  return union>0&&inter/union>0.80;
+}
+function approvedMcq(q){return q.cat==="ministry"}
+function approvedEssay(q){return q.verified===true&&!/^سؤال تدريبي/.test(String(q.source||""))}
+async function loadChapterPools(subjectId,unit){
+  const curr=await ensureCurriculum();
+  const subj=curr.subjects.find(x=>x.id===subjectId);
+  const u=subj&&(subj.units||[]).find(x=>x.name===unit);
+  const lessons=u?u.lessons||[]:[];
+  const mcqBank=await loadBank(subjectId,"mcq");
+  const essayBank=await loadBank(subjectId,"essay");
+  const mcqParts=lessons.map(l=>{const e=matchBankLesson(mcqBank,l.t,unit);
+    return e?(e.questions||[]).filter(approvedMcq):[]}).filter(a=>a.length);
+  const essayParts=lessons.map(l=>{const e=matchBankLesson(essayBank,l.t,unit);
+    return e?(e.questions||[]).filter(approvedEssay):[]}).filter(a=>a.length);
+  return {subjectId,unit,mcqParts,essayParts,
+    mcq:mcqParts.flat().filter((q,i,a)=>a.findIndex(x=>String(x.id)===String(q.id))===i),
+    essay:essayParts.flat().filter((q,i,a)=>a.findIndex(x=>String(x.id)===String(q.id))===i)};
+}
+function balancedCandidates(parts,seenIds){
+  const seen=new Set((seenIds||[]).map(String));
+  const queues=parts.map(part=>{
+    const unseen=shuffle(part.filter(q=>!seen.has(String(q.id))));
+    const seenQs=shuffle(part.filter(q=>seen.has(String(q.id))));
+    return [...unseen,...seenQs]});
+  const out=[];let progressed=true;
+  while(progressed){progressed=false;
+    for(const q of queues)if(q.length){out.push(q.shift());progressed=true}}
+  return out.filter((q,i,a)=>a.findIndex(x=>String(x.id)===String(q.id))===i);
+}
+function isProblemMcq(q){
+  const text=String(q.q||"")+" "+(q.options||[]).join(" ");
+  return /\d/.test(text)||/احسب|أوجد|اوجد|قيمة|ناتج|مسألة|معادلة|calculate|find the value/i.test(text);
+}
+function convertMcqToEssay(q){
+  const correct=(q.options||[])[q.correct]||"";
+  const answer="الإجابة: "+correct+(q.explanation?"\n"+q.explanation:"");
+  const keywords=[...new Set(stemNorm(correct+" "+(q.explanation||"")).split(" ")
+    .filter(w=>w.length>2))].slice(0,8);
+  return {id:"conv:"+q.id,q:q.q,type:isProblemMcq(q)?"problem":"theory",
+    marks:2,points:[{point:answer,marks:2,keywords}],
+    source:"محول من سؤال اختيارات وزاري — "+(q.source||""),
+    verified:true,cat:"ministry"};
+}
+const ENGLISH_PARAGRAPHS={"Unit 1 — Inside the World of Care": [{"title": "A nurse's day", "sentences": ["A nurse's day starts early and is full of responsibility.", "She checks patients, gives medicine and helps doctors during emergencies.", "Although the work is tiring, a kind word from a patient makes her feel proud.", "Nurses truly have tired hands and caring hearts."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "My experience with a cold", "sentences": ["Last winter, I caught a bad cold and stayed in bed for two days.", "I had a high temperature, a sore throat and a terrible headache.", "My mother gave me hot drinks and the doctor advised me to rest.", "After a week, I felt better and learned to take care of my health."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Ways to relax", "sentences": ["Relaxing is important because stress can harm our health.", "We can relax by walking, listening to music or spending time with family.", "Sleeping well and eating healthy food also help us feel calm.", "A relaxed mind can study and work much better."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Caring for elderly people", "sentences": ["Elderly people need our care, patience and respect.", "We should visit them, listen to their stories and help them with daily tasks.", "A small act of kindness can make an old person very happy.", "Caring for the elderly is a duty we should never forget."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 2 — The Power of Machines": [{"title": "Machines in Egypt: past and present", "sentences": ["In the past, Egyptians used simple tools and animals to do hard work.", "Today, modern machines build roads, run factories and help farmers.", "Technology has made life faster and easier in Egypt.", "However, we must use machines wisely and protect the environment."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Should students wear school uniforms?", "sentences": ["School uniforms make students look neat and equal.", "They save time in the morning and reduce competition about clothes.", "Some students think uniforms limit their freedom.", "In my opinion, uniforms are useful because they create a sense of belonging."], "source": "كتاب المدرسة — الإنجليزي (Student's Book)، ص 35"}, {"title": "Mobile phones in class", "sentences": ["Mobile phones can help students search for information quickly.", "But they also distract students with games and social media.", "Teachers should allow phones only for educational activities.", "Used wisely, a phone can be a helpful learning tool."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Machines: helpful or harmful?", "sentences": ["Machines save time and do dangerous jobs instead of humans.", "They help doctors, engineers and farmers every day.", "On the other hand, too much dependence on machines makes people lazy.", "The secret is to control machines, not let them control us."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 3 — Protect Nature, Protect Future": [{"title": "Climate change: causes and effects", "sentences": ["Climate change is caused mainly by burning fossil fuels.", "It leads to hotter weather, droughts and rising sea levels.", "Farmers and coastal cities suffer the most from these changes.", "We must use clean energy to protect our future."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Extreme weather in Egypt", "sentences": ["Egypt sometimes faces extreme weather such as heatwaves and heavy rain.", "Floods can damage homes and roads in some cities.", "People should follow weather warnings and stay safe.", "Climate change makes extreme weather more frequent."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Rising sea levels", "sentences": ["Sea levels are rising because ice at the poles is melting.", "Coastal cities like Alexandria are in danger of flooding.", "Salt water can also harm farmland near the sea.", "Protecting the coast is an urgent task for everyone."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "How to help our environment", "sentences": ["We can help the environment in simple daily ways.", "Planting trees, saving water and recycling are good starts.", "We should also reduce plastic and use clean transport.", "Every small action makes a difference for our planet."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 4 — Marine Life": [{"title": "Coral reefs", "sentences": ["Coral reefs are colourful underwater cities full of life.", "Fish, turtles and many sea creatures live among the corals.", "Pollution and warm water are destroying these beautiful reefs.", "We must protect them because they are treasures of the sea."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Saving whales", "sentences": ["Whales are gentle giants of the ocean.", "Hunting and plastic pollution put their lives in danger.", "Whales help keep the ocean healthy and balanced.", "Saving whales means saving marine life as a whole."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The underwater world", "sentences": ["The underwater world is mysterious and full of wonders.", "Strange fish and plants live in the deep, dark ocean.", "Scientists use special machines to explore these depths.", "Every dive discovers something new and amazing."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Ocean pollution", "sentences": ["Ocean pollution is a serious problem for marine life.", "Plastic bags and oil kill fish, turtles and birds.", "People throw rubbish into the sea without thinking.", "We should keep beaches clean and stop using plastic."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 5 — From Muscles to Mindset": [{"title": "Skills for the future", "sentences": ["The future needs people with new skills.", "Communication, creativity and computer skills are very important.", "We should keep learning and never stop developing ourselves.", "A flexible mindset helps us face rapid change."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The rapid change in technology", "sentences": ["Technology is changing faster than ever before.", "Artificial intelligence now helps us study, work and communicate.", "These changes create new jobs but also new challenges.", "We must learn to use technology in a smart way."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The power of human connection", "sentences": ["Human connection gives life meaning and happiness.", "Talking face to face is warmer than sending messages.", "Friends and family support us in difficult times.", "No machine can replace a real human smile."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "My AI assistant in 2050", "sentences": ["In 2050, an AI assistant may wake me up and plan my day.", "It could help me study, translate languages and organise my work.", "But I would still make my own decisions.", "Technology should serve humans, not control them."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 6 — Let's Hang Out!": [{"title": "An embarrassing moment", "sentences": ["One day, I called my teacher 'Mum' in front of the whole class.", "Everyone laughed and my face turned red.", "Later, I laughed too because it was really funny.", "Embarrassing moments become good stories with time."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The power of socializing", "sentences": ["Socializing helps us make friends and feel happy.", "Spending time with others reduces stress and loneliness.", "We learn new ideas when we talk to different people.", "A balanced social life is good for our health."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A beautiful day with friends", "sentences": ["Last Friday, I spent a beautiful day with my friends.", "We played football, ate together and took many photos.", "We laughed a lot and forgot our study stress.", "Days with friends are memories we never forget."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Why hanging out matters", "sentences": ["Hanging out with friends matters for our mental health.", "It gives us energy and makes us feel supported.", "Real conversations are better than chatting online all day.", "Friends make life richer and more enjoyable."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 7 — At the Airport": [{"title": "An airport adventure", "sentences": ["Travelling through an airport can be an exciting adventure.", "First, we check in, then we go through security and wait at the gate.", "Announcements tell passengers where to go and when to board.", "Finally, the plane takes off and the journey begins."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A new travel experience", "sentences": ["Travelling to a new place is an unforgettable experience.", "We see new sights, taste new food and meet new people.", "Travel teaches us about other cultures and ourselves.", "Every journey leaves us with wonderful memories."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Paris or Berlin?", "sentences": ["Paris is famous for art, fashion and the Eiffel Tower.", "Berlin is known for its history and modern life.", "Both cities attract millions of tourists every year.", "I would like to visit both and compare them myself."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Tips for travellers", "sentences": ["Good travellers plan their trips carefully.", "They pack light, arrive early and keep documents safe.", "Learning a few words of the local language helps a lot.", "With good planning, travel becomes easy and enjoyable."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 8 — A Journey Through Time": [{"title": "The crossroads of civilizations", "sentences": ["Egypt has always been a crossroads of civilizations.", "Many cultures met, traded and learned from each other here.", "This mix made Egyptian civilization rich and unique.", "History shows that openness makes nations stronger."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Hammurabi, king of Babylon", "sentences": ["Hammurabi was a famous king of ancient Babylon.", "He is known for one of the oldest written laws in history.", "His laws organised society and protected people's rights.", "Hammurabi's code still interests historians today."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A tourist diary", "sentences": ["Dear diary, today I visited an ancient temple.", "The huge columns and drawings amazed me.", "Our guide told us stories about kings and gods.", "I will never forget this journey through time."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Ancient China", "sentences": ["Ancient China was a great and advanced civilization.", "The Chinese invented paper, printing and gunpowder.", "The Great Wall is one of the wonders of the world.", "China's history still influences the world today."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 9 — The Universe's Mysteries": [{"title": "A journey to a black hole", "sentences": ["Imagine travelling in a spaceship towards a black hole.", "Its gravity is so strong that even light cannot escape.", "Scientists study black holes to understand the universe.", "Such a journey is still only a dream."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Science and misconceptions", "sentences": ["People often believe wrong ideas about science.", "For example, some think the seasons change because Earth moves closer to the Sun.", "In fact, seasons are caused by the tilt of Earth's axis.", "Good science corrects misconceptions with evidence."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A mystery story", "sentences": ["It was a dark night when the strange light appeared in the sky.", "Nobody knew where it came from.", "The children followed the light to the old house.", "What they found there changed their lives forever."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Mysteries of the universe", "sentences": ["The universe is full of mysteries we cannot explain yet.", "Scientists ask how it began and whether life exists elsewhere.", "Telescopes help us look deeper into space every year.", "Every answer brings new and bigger questions."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 10 — Peoples' Hospitality and Kindness": [{"title": "Kindness around the world", "sentences": ["Kindness is a language understood everywhere in the world.", "People in different countries show it in different ways.", "A smile, a gift or a helping hand can change someone's day.", "Kindness makes the world a warmer place."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Hospitality", "sentences": ["Hospitality means welcoming guests with generosity.", "In Egypt, guests are treated like family members.", "We offer food, drink and a comfortable place to rest.", "True hospitality comes from the heart."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Welcoming strangers", "sentences": ["Welcoming strangers is a sign of a kind society.", "A friendly word can make a stranger feel at home.", "We should help visitors and respect their cultures.", "Kindness to strangers builds bridges between people."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A diary of kindness", "sentences": ["Dear diary, today I helped an old woman cross the street.", "She smiled and thanked me warmly.", "Later, my friend helped me with my homework.", "Kindness always comes back to us."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 11 — Literature": [{"title": "Why we read non-fiction", "sentences": ["Non-fiction books give us real information about the world.", "They teach us history, science and people's life stories.", "Reading non-fiction makes us more knowledgeable.", "Every book opens a new window in our minds."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Voices in literature", "sentences": ["Literature gives voice to people's hopes and fears.", "Writers express feelings that we cannot say ourselves.", "Poems and stories connect us across time and place.", "That is why literature never dies."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "My first poem", "sentences": ["Writing my first poem was an exciting experience.", "I chose simple words to describe the sea at sunset.", "Reading it aloud made me feel proud.", "Poetry lets the heart speak freely."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The importance of literature", "sentences": ["Literature is important because it develops our imagination.", "It teaches us empathy by living other people's lives.", "Stories also preserve the culture of nations.", "A society without literature loses its soul."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Unit 12 — University Life": [{"title": "University life", "sentences": ["University life is different from school life.", "Students choose their subjects and depend on themselves.", "They meet new friends and join different activities.", "It is a step towards independence and the future."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Apprenticeships", "sentences": ["An apprenticeship lets young people learn a job by doing it.", "They train with experts and earn experience.", "This path suits students who like practical work.", "Skills learned at work are valuable for life."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Writing a biography", "sentences": ["A biography tells the story of a person's life.", "It includes their childhood, achievements and difficulties.", "Good biographies inspire readers to work hard.", "Everyone's life has lessons worth telling."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "My future career", "sentences": ["Choosing a future career is an important decision.", "We should choose work we love and are good at.", "Hard work and patience lead to success.", "I hope to build a career that helps people."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}], "Story — The Count of Monte Cristo (Chapters 7–12)": [{"title": "Escape to freedom", "sentences": ["Edmond Dantès dreamed of freedom for many years in prison.", "His escape was brave and full of danger.", "Freedom gave him a new chance in life.", "Hope kept him alive in the darkest days."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "The island of Monte Cristo", "sentences": ["The island of Monte Cristo hid a great treasure.", "Dantès found the gold and became rich.", "Wealth gave him power to plan his revenge.", "But money cannot heal a wounded heart."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "Justice and revenge", "sentences": ["Dantès returned to punish those who betrayed him.", "He planned every step carefully and patiently.", "Revenge brought him justice but not happiness.", "In the end, forgiveness is stronger than revenge."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}, {"title": "A new dawn", "sentences": ["After years of pain, Dantès found peace at last.", "He learned that hatred destroys its owner first.", "Forgiveness opened the door to a new life.", "Every dark night is followed by a new dawn."], "source": "موضوع كتابة تدريبي من موضوعات الوحدة في كتاب المدرسة — مش سؤال وزاري"}]};
+function englishParagraph(unit,index){
+  const list=ENGLISH_PARAGRAPHS[unit]||[];if(!list.length)return null;
+  const topic=list[((index%list.length)+list.length)%list.length];
+  const model=topic.sentences.join(" ");
+  const ideas=topic.sentences.map(s=>"• "+s).join("\n");
+  return {id:"para:"+(((index%list.length)+list.length)%list.length),
+    q:'Write a paragraph of about 120 words on: "'+topic.title+'"',
+    type:"writing",marks:6,
+    points:[
+      {point:"الأفكار والمحتوى:\n"+ideas,marks:2,
+       keywords:[...new Set(topic.title.toLowerCase().split(" ").filter(w=>w.length>3))].slice(0,6)},
+      {point:"التنظيم: مقدمة واضحة، أفكار مترابطة، خاتمة مناسبة.\nنموذج:\n"+model,marks:2,
+       keywords:["first","also","however","finally"]},
+      {point:"اللغة: قواعد ومفردات وإملاء وعلامات ترقيم صحيحة في حدود 120 كلمة.",marks:2,
+       keywords:[topic.title.toLowerCase().split(" ")[0]||"paragraph"]}],
+    source:topic.source,verified:true,cat:"ministry"};
+}
+function drawChapterPair(pools,seenMcq,seenEssay){
+  const mcqCand=balancedCandidates(pools.mcqParts,seenMcq);
+  const essayCand=balancedCandidates(pools.essayParts,seenEssay);
+  function attempt(mode){
+    const stems=[];let mcq=[],essay=[];
+    const accept=text=>{if(stems.some(s=>stemsSimilar(s,text)))return false;
+      stems.push(text);return true};
+    const pickMcq=(limit=CHAPTER_TARGET)=>{for(const q of mcqCand){
+      if(mcq.length>=limit)break;
+      if(!mcq.some(x=>x.id===q.id)&&accept(q.q))mcq.push(q)}};
+    const pickEssay=(limit=CHAPTER_TARGET)=>{for(const q of essayCand){
+      if(essay.length>=limit)break;
+      if(!essay.some(x=>x.id===q.id)&&accept(q.q))essay.push(q)}};
+    if(mode===0){pickEssay();pickMcq()}
+    else if(mode===1){pickMcq();pickEssay()}
+    else{let step=1;
+      while(step<=CHAPTER_TARGET&&(mcq.length<step||essay.length<step)){
+        pickEssay(step);pickMcq(step);step++}
+      pickEssay();pickMcq()}
+    let converted=0;
+    if(essay.length<CHAPTER_TARGET){
+      const used=new Set(mcq.map(q=>String(q.id)));
+      const rest=mcqCand.filter(q=>!used.has(String(q.id)));
+      const ordered=[...rest.filter(isProblemMcq),...rest.filter(q=>!isProblemMcq(q))];
+      for(const q of ordered){if(essay.length>=CHAPTER_TARGET)break;
+        if(accept(q.q)){essay.push(convertMcqToEssay(q));converted++}}
+    }
+    return {mcq,essay,converted};
+  }
+  const attempts=[attempt(0),attempt(1),attempt(2)];
+  const key=s=>[Math.min(Math.min(s.mcq.length,CHAPTER_TARGET),Math.min(s.essay.length,CHAPTER_TARGET)),
+    Math.min(s.mcq.length,CHAPTER_TARGET)+Math.min(s.essay.length,CHAPTER_TARGET),
+    s.mcq.length+s.essay.length];
+  const best=attempts.sort((x,y)=>{const kx=key(x),ky=key(y);
+    return ky[0]-kx[0]||ky[1]-kx[1]||ky[2]-kx[2]})[0];
+  /* English: +1 Paragraph writing item on top of 42+42 */
+  if(pools.subjectId==="english"){
+    const list=ENGLISH_PARAGRAPHS[pools.unit]||[];
+    if(list.length){
+      const para=englishParagraph(pools.unit,Math.floor(Math.random()*list.length));
+      if(para)best.essay=[...best.essay,para];
+    }
+  }
+  return best;
+}
+function chapterSeenLesson(unit){return "__chapter__|"+unit}
+function chapterPairFor(subjectId,unit,pools){
+  const base=chapterSeenLesson(unit);
+  const done=S.seen[seenKey(subjectId,base,"pairDone")]||[];
+  const mcqIds=S.seen[seenKey(subjectId,base,"pairMcq")];
+  const essayIds=S.seen[seenKey(subjectId,base,"pairEssay")];
+  if(!(done.includes("mcq")&&done.includes("essay"))&&mcqIds&&essayIds){
+    const mcqById=new Map(pools.mcq.map(q=>[String(q.id),q]));
+    const essayById=new Map(pools.essay.map(q=>[String(q.id),q]));
+    const mcq=mcqIds.map(id=>mcqById.get(String(id))).filter(Boolean);
+    const essay=essayIds.map(id=>essayById.get(String(id))||
+      (String(id).startsWith("para:")?englishParagraph(unit,parseInt(String(id).slice(5))||0)
+      :String(id).startsWith("conv:")&&mcqById.get(String(id).slice(5))
+        ?convertMcqToEssay(mcqById.get(String(id).slice(5))):null)).filter(Boolean);
+    if(mcq.length||essay.length)return {mcq,essay,converted:essay.filter(q=>String(q.id).startsWith("conv:")).length};
+  }
+  const sel=drawChapterPair(pools,
+    S.seen[seenKey(subjectId,base,"mcq")]||[],
+    S.seen[seenKey(subjectId,base,"essay")]||[]);
+  S.seen[seenKey(subjectId,base,"pairMcq")]=sel.mcq.map(q=>String(q.id));
+  S.seen[seenKey(subjectId,base,"pairEssay")]=sel.essay.map(q=>String(q.id));
+  S.seen[seenKey(subjectId,base,"pairDone")]=[];
+  save();
+  return sel;
+}
+function markChapterPairDone(subjectId,unit,section){
+  const k=seenKey(subjectId,chapterSeenLesson(unit),"pairDone");
+  const done=new Set(S.seen[k]||[]);done.add(section);S.seen[k]=[...done];
+}
 function addMistake(m){
   const key=norm(m.q)+"|"+(m.subjectId||"");
   if(S.mistakes.some(x=>norm(x.q)+"|"+(x.subjectId||"")===key))return;
@@ -2502,12 +2655,14 @@ async function loadLessonQuestions(subjectId,unit,lesson,kind){
 let examState=null;
 async function renderExam(){
   const v=route.view;const app=$("#app");
-  if(!examState||examState.key!==v.subjectId+"|"+v.lesson+"|mcq"){
-    examState={key:v.subjectId+"|"+v.lesson+"|mcq",phase:"loading",count:10,pool:null,questions:[],answers:{},startedAt:null};
+  if(!examState||examState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq"){
+    examState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq",phase:"loading",count:v.lesson==="__chapter__"?42:10,pool:null,pools:null,questions:[],answers:{},startedAt:null};
     app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة الدرس…"));bindShell();
     try{
       await ensureCurriculum();
-      examState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"mcq");
+      if(v.lesson==="__chapter__"){examState.pools=await loadChapterPools(v.subjectId,v.unit);
+        examState.pool=examState.pools.mcq}
+      else examState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"mcq");
       examState.phase=examState.pool.length?"setup":"empty";
     }catch(e){examState.phase="error"}
     if(route.view===v)renderExam();
@@ -2516,7 +2671,7 @@ async function renderExam(){
   const s=subjectById(v.subjectId);
   const head='<button class="back-btn press" id="exam-back">→ ارجع للدرس</button>'
     +'<p class="faint small" style="margin:0">'+esc(s?s.name:"")+" • "+esc(v.unit)+"</p>"
-    +'<h1 class="page">امتحان اختيارات</h1><p class="lede">'+esc(v.lesson)+"</p>";
+    +'<h1 class="page">'+(v.lesson==="__chapter__"?"امتحان شامل على الباب — اختياري 42":"امتحان اختيارات")+'</h1><p class="lede">'+esc(v.lesson==="__chapter__"?v.unit:v.lesson)+"</p>";
   if(examState.phase==="loading"){app.innerHTML=examShell(head+loadingHTML());bindShell();bindExamBack(v);return}
   if(examState.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل أسئلة الدرس.","exam-retry"));bindShell();bindExamBack(v);
     $("#exam-retry").onclick=()=>{examState=null;renderExam()};return}
@@ -2525,17 +2680,22 @@ async function renderExam(){
     bindShell();bindExamBack(v);return}
   if(examState.phase==="setup"){
     const pool=examState.pool;
-    const seenCount=(S.seen[seenKey(v.subjectId,v.lesson,"mcq")]||[]).length;
-    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>كام سؤال؟</h2>'
-      +'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+pool.length+'</b> سؤال، وانت شفت منهم '+Math.min(seenCount,pool.length)
-      +'. كل مرة بنبدأ بالأسئلة اللي ما شفتهاش، وأسئلة الوزارة الأول.</p>'
-      +'<div class="chips">'+[5,10,20].map(n=>'<button class="chip press '+(examState.count===n?"on":"")+'" data-count="'+n+'">'
-        +Math.min(n,pool.length)+" سؤال</button>").join("")+"</div>"
+    const isChapter=v.lesson==="__chapter__";
+    const seenCount=(S.seen[seenKey(v.subjectId,isChapter?chapterSeenLesson(v.unit):v.lesson,"mcq")]||[]).length;
+    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>'+(isChapter?"شامل اختياري — 42 سؤال":"كام سؤال؟")+'</h2>'
+      +(isChapter
+        ?'<p class="muted" style="line-height:1.95">امتحان شامل على الباب كله زي امتحان آخر السنة: <b>42 سؤال اختياري معتمدة من الوزارة فقط لا غير</b> (مفيش تدريبي)، من كل دروس الباب، ومفيش سؤال شبه سؤال في المقالي الشامل. بنك الباب المعتمد <b>'+pool.length+'</b> سؤال، والأسئلة بتتجدد ومش بتتكرر قبل ما تخلص. لو الباب معندوش 42 سؤال معتمد مختلف، الامتحان هيبقى بأكبر عدد صادق متاح.</p>'
+        :'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+pool.length+'</b> سؤال، وانت شفت منهم '+Math.min(seenCount,pool.length)
+          +'. كل مرة بنبدأ بالأسئلة اللي ما شفتهاش، وأسئلة الوزارة الأول.</p>'
+          +'<div class="chips">'+[5,10,20].map(n=>'<button class="chip press '+(examState.count===n?"on":"")+'" data-count="'+n+'">'
+            +Math.min(n,pool.length)+" سؤال</button>").join("")+"</div>")
       +'<button class="btn block press" id="exam-start" style="margin-top:18px">ابدأ الامتحان 🚀</button></section>');
     bindShell();bindExamBack(v);
     $$("[data-count]").forEach(b=>b.onclick=()=>{examState.count=+b.dataset.count;renderExam()});
     $("#exam-start").onclick=()=>{
-      examState.questions=orderPool(pool,v.subjectId,v.lesson,"mcq",Math.min(examState.count,pool.length));
+      examState.questions=v.lesson==="__chapter__"
+        ?chapterPairFor(v.subjectId,v.unit,examState.pools).mcq
+        :orderPool(pool,v.subjectId,v.lesson,"mcq",Math.min(examState.count,pool.length));
       examState.answers={};examState.phase="run";examState.startedAt=Date.now();renderExam();window.scrollTo(0,0)};
     return;
   }
@@ -2582,9 +2742,11 @@ async function renderExam(){
           options:q.options,correct:q.correct,correctText:(q.options||[])[q.correct]||"",
           explanation:q.explanation||"",source:q.source||"",type:"mcq"});
       }});
-    markSeen(v.subjectId,v.lesson,"mcq",qs);
+    if(v.lesson==="__chapter__"){markSeen(v.subjectId,chapterSeenLesson(v.unit),"mcq",qs);
+      markChapterPairDone(v.subjectId,v.unit,"mcq")}
+    else markSeen(v.subjectId,v.lesson,"mcq",qs);
     const sc=qs.filter((q,i)=>examState.answers[i]===q.correct).length;
-    S.scores.push({id:uid(),title:"اختيارات — "+v.lesson,score:sc,total:qs.length,date:todayKey(),kind:"mcq"});
+    S.scores.push({id:uid(),title:"اختيارات — "+(v.lesson==="__chapter__"?"شامل "+v.unit:v.lesson),score:sc,total:qs.length,date:todayKey(),kind:"mcq"});
     logSession(Math.max(1,Math.round((Date.now()-examState.startedAt)/60000)));
     save();examState.phase="result";renderExam();window.scrollTo(0,0)};
   const again=$("#exam-again");if(again)again.onclick=()=>{examState.phase="setup";renderExam();window.scrollTo(0,0)};
@@ -2604,14 +2766,16 @@ function essayType(q){
 }
 async function renderEssay(){
   const v=route.view;const app=$("#app");
-  if(!essayState||essayState.key!==v.subjectId+"|"+v.lesson+"|essay"){
-    essayState={key:v.subjectId+"|"+v.lesson+"|essay",phase:"loading",count:5,typeFilter:"all",
-      pool:null,questions:[],answers:{},shown:{},grades:{},startedAt:null,grading:false};
+  if(!essayState||essayState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay"){
+    essayState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay",phase:"loading",count:v.lesson==="__chapter__"?42:5,typeFilter:"all",
+      pool:null,pools:null,questions:[],answers:{},shown:{},grades:{},startedAt:null,grading:false};
     app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة المقالي…"));bindShell();
     try{
       await ensureCurriculum();
-      essayState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"essay");
-      essayState.phase=essayState.pool.length?"setup":"empty";
+      if(v.lesson==="__chapter__"){essayState.pools=await loadChapterPools(v.subjectId,v.unit);
+        essayState.pool=essayState.pools.essay}
+      else essayState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"essay");
+      essayState.phase=(essayState.pool.length||(essayState.pools&&essayState.pools.mcq.length))?"setup":"empty";
     }catch(e){essayState.phase="error"}
     if(route.view===v)renderEssay();
     return;
@@ -2619,7 +2783,7 @@ async function renderEssay(){
   const s=subjectById(v.subjectId);
   const head='<button class="back-btn press" id="exam-back">→ ارجع للدرس</button>'
     +'<p class="faint small" style="margin:0">'+esc(s?s.name:"")+" • "+esc(v.unit)+"</p>"
-    +'<h1 class="page">✍️ امتحان مقالي</h1><p class="lede">'+esc(v.lesson)+"</p>";
+    +'<h1 class="page">'+(v.lesson==="__chapter__"?"✍️ امتحان شامل على الباب — مقالي 42":"✍️ امتحان مقالي")+'</h1><p class="lede">'+esc(v.lesson==="__chapter__"?v.unit:v.lesson)+"</p>";
   if(essayState.phase==="loading"){app.innerHTML=examShell(head+loadingHTML());bindShell();bindExamBack(v);return}
   if(essayState.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل أسئلة المقالي.","exam-retry"));bindShell();bindExamBack(v);
     $("#exam-retry").onclick=()=>{essayState=null;renderEssay()};return}
@@ -2627,23 +2791,29 @@ async function renderEssay(){
     +'<div class="card glass empty rise"><span class="big">🕐</span>أسئلة مقالي الدرس ده لسه بتتجهز — قريباً إن شاء الله.</div>');
     bindShell();bindExamBack(v);return}
   if(essayState.phase==="setup"){
-    const filtered=essayState.pool.filter(q=>essayState.typeFilter==="all"||essayType(q)===essayState.typeFilter);
-    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>امتحانك على مزاجك</h2>'
-      +'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+essayState.pool.length+'</b> سؤال مقالي. بنبدأ باللي ما شفتوش، وأسئلة الوزارة الأول.</p>'
-      +'<div class="field"><label>نوع الأسئلة</label><div class="chips">'
-      +[["all","الكل"],["problem","مسائل"],["theory","نظري"]].map(([k,l])=>
-        '<button class="chip press '+(essayState.typeFilter===k?"on":"")+'" data-etype="'+k+'">'+l+"</button>").join("")+"</div></div>"
-      +'<div class="field"><label>كام سؤال؟</label><div class="chips">'
-      +[5,10,20].map(n=>'<button class="chip press '+(essayState.count===n?"on":"")+'" data-ecount="'+n+'">'
-        +Math.min(n,filtered.length)+" سؤال</button>").join("")+"</div></div>"
-      +(filtered.length?"":'<p class="muted">مفيش أسئلة من النوع ده في الدرس ده.</p>')
-      +'<button class="btn violet block press" id="essay-start" '+(filtered.length?"":"disabled")+' style="margin-top:8px">ابدأ الامتحان 🚀</button></section>');
+    const isChapter=v.lesson==="__chapter__";
+    const filtered=isChapter?essayState.pool
+      :essayState.pool.filter(q=>essayState.typeFilter==="all"||essayType(q)===essayState.typeFilter);
+    app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>'+(isChapter?"شامل مقالي — 42 سؤال":"امتحانك على مزاجك")+'</h2>'
+      +(isChapter
+        ?'<p class="muted" style="line-height:1.95">امتحان شامل على الباب كله زي امتحان آخر السنة: <b>42 سؤال مقالي معتمدة من الوزارة فقط لا غير</b> (مفيش تدريبي)، من كل دروس الباب، ومفيش سؤال شبه سؤال في الاختياري الشامل. لو المقالي المعتمد مكفاش، بنحوّل من الاختياري المعتمد (مسائل الأول) وبيتكتب عليه «محول من سؤال اختيارات وزاري».'+(v.subjectId==="english"?' وفي الإنجليزي فيه كمان <b>Paragraph</b> كتابة زيادة على الـ42، بموضوع من موضوعات الوحدة.':'')+'</p>'
+        :'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+essayState.pool.length+'</b> سؤال مقالي. بنبدأ باللي ما شفتوش، وأسئلة الوزارة الأول.</p>'
+          +'<div class="field"><label>نوع الأسئلة</label><div class="chips">'
+          +[["all","الكل"],["problem","مسائل"],["theory","نظري"]].map(([k,l])=>
+            '<button class="chip press '+(essayState.typeFilter===k?"on":"")+'" data-etype="'+k+'">'+l+"</button>").join("")+"</div></div>"
+          +'<div class="field"><label>كام سؤال؟</label><div class="chips">'
+          +[5,10,20].map(n=>'<button class="chip press '+(essayState.count===n?"on":"")+'" data-ecount="'+n+'">'
+            +Math.min(n,filtered.length)+" سؤال</button>").join("")+"</div></div>"
+          +(filtered.length?"":'<p class="muted">مفيش أسئلة من النوع ده في الدرس ده.</p>'))
+      +'<button class="btn violet block press" id="essay-start" '+((filtered.length||isChapter)?"":"disabled")+' style="margin-top:8px">ابدأ الامتحان 🚀</button></section>');
     bindShell();bindExamBack(v);
     $$("[data-etype]").forEach(b=>b.onclick=()=>{essayState.typeFilter=b.dataset.etype;renderEssay()});
     $$("[data-ecount]").forEach(b=>b.onclick=()=>{essayState.count=+b.dataset.ecount;renderEssay()});
     const start=$("#essay-start");
     if(start)start.onclick=()=>{
-      essayState.questions=orderPool(filtered,v.subjectId,v.lesson,"essay",Math.min(essayState.count,filtered.length));
+      essayState.questions=v.lesson==="__chapter__"
+        ?chapterPairFor(v.subjectId,v.unit,essayState.pools).essay
+        :orderPool(filtered,v.subjectId,v.lesson,"essay",Math.min(essayState.count,filtered.length));
       essayState.answers={};essayState.shown={};essayState.grades={};essayState.scoreId=null;
       essayState.phase="run";essayState.startedAt=Date.now();renderEssay();window.scrollTo(0,0)};
     return;
@@ -2708,7 +2878,9 @@ async function renderEssay(){
         addMistake({q:q.q,subjectId:v.subjectId,subjectName:s?s.name:"",lesson:v.lesson,
           correctText:"",explanation:"نقط فاتتك: "+g.missed.join(" • "),source:q.source||"",type:"essay"});
       }});
-    markSeen(v.subjectId,v.lesson,"essay",qs);
+    if(v.lesson==="__chapter__"){markSeen(v.subjectId,chapterSeenLesson(v.unit),"essay",qs);
+      markChapterPairDone(v.subjectId,v.unit,"essay")}
+    else markSeen(v.subjectId,v.lesson,"essay",qs);
     logSession(Math.max(1,Math.round((Date.now()-essayState.startedAt)/60000)));
     essayState.grading=false;essayState.phase="result";
     saveScoreEssay(v);save();renderEssay();window.scrollTo(0,0)};
@@ -2720,7 +2892,7 @@ function saveScoreEssay(v){
   const qs=essayState.questions;
   const total=qs.reduce((a,q)=>a+(q.marks||0),0);
   const got=round1(qs.reduce((a,q,i)=>a+(essayState.grades[i]?essayState.grades[i].marks:0),0));
-  const title="مقالي — "+v.lesson;
+  const title="مقالي — "+(v.lesson==="__chapter__"?"شامل "+v.unit:v.lesson);
   if(essayState.scoreId){
     const sc=S.scores.find(x=>x.id===essayState.scoreId);
     if(sc){sc.score=got;sc.total=total;save();return}

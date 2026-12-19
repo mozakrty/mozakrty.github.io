@@ -87,7 +87,7 @@ footer.site a{color:#4ade80;font-weight:800;text-decoration:none}
 /* ---------- generic UI ---------- */
 h1.page{font-size:clamp(27px,6vw,38px);font-weight:900;margin:4px 0 4px}
 .lede{color:var(--muted);line-height:1.9;margin:0 0 18px}
-.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;text-align:center;line-height:1.6;white-space:normal;overflow-wrap:break-word;min-width:0;
   min-height:50px;padding:12px 26px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
   font-size:16.5px;font-weight:800;color:#fff;text-decoration:none;
   background:linear-gradient(180deg,#5db2ff,#2f8bff 45%,#1d6ff2);
@@ -189,6 +189,8 @@ html[data-theme="light"] .badge.training{color:#0369a1}
 .lesson-row.done-l .t{color:var(--faint)}
 .back-btn{border:1px solid var(--border);background:var(--input);border-radius:999px;padding:9px 19px;font-weight:800;margin-bottom:14px}
 .action-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.action-grid>*{min-width:0}
+.action-grid .btn{width:100%}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:11px}
 .photo-grid figure{margin:0;position:relative}
 .photo-grid img{width:100%;height:104px;object-fit:cover;border-radius:16px;border:1px solid var(--border);display:block}
@@ -2043,7 +2045,7 @@ async function viewLesson(view,v){
                :'<button class="btn violet press" id="exam-essay">✍️ امتحان مقالي</button>')
     +"</div>"
     +(isArabic?'<p class="small muted">امتحانات العربي لسه بتتجهز — قريباً إن شاء الله.</p>':"")
-    +(S.profile.grade===3?'<div class="action-grid" style="margin-top:11px"><button class="btn press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div>':"")
+    +(S.profile.grade===3?'<div style="margin-top:11px"><button class="btn block press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div>':"")
     +'<div class="action-grid" style="margin-top:11px">'
     +'<button class="btn '+(done?"ghost":"green")+' press" id="toggle-done">'+(done?"↩️ رجّعه مش منجز":"✅ علّم كمنجز")+"</button>"
     +'<button class="btn ghost press" id="add-backlog">📌 ضيف للمتراكم</button></div></section>'

@@ -221,6 +221,7 @@ audio{width:100%;margin-top:8px}
 /* exam */
 .exam-head{position:sticky;top:10px;z-index:20;border-radius:22px;padding:15px 18px;margin-bottom:16px;background:var(--glass-solid)}
 .qcard{border-radius:var(--radius);padding:20px}
+.qcols{display:flex;gap:8px;margin:10px 0}.qcol{flex:1;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:10px;background:rgba(127,127,255,.07);line-height:1.9}.qtable{margin:10px 0;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:6px;display:grid;gap:4px}.qrow{display:flex;gap:4px}.qcell{flex:1;text-align:center;border-radius:8px;padding:6px;background:rgba(10,124,255,.10);font-weight:600}.qfig{margin:10px 0;border:1px solid rgba(10,124,255,.45);border-radius:14px;padding:10px 12px;background:rgba(10,124,255,.08)}
 .qcard .qtext{font-size:18px;line-height:2.05;font-weight:700;margin:12px 0 4px;white-space:pre-wrap}
 .qcard .src{color:var(--faint);font-size:13px;font-weight:700;margin-top:9px;line-height:1.8}
 .options{display:grid;gap:10px;margin-top:15px}
@@ -354,6 +355,93 @@ function fmt(s){
   t=t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻])\s+([A-Za-zΩ°%])/g,"$1$2");
   t=t.replace(/(\d)\s*×\s*10/g,"$1×10");
   return t;
+}
+/* Structured question rendering (v4.9), same parser as Android
+   QuestionStructure: matching columns / data tables / matrices /
+   determinants / figure references render structured, glass style. */
+function qTableHTML(rows){
+  return '<div class="qtable">'+rows.map(r=>'<div class="qrow">'
+    +r.map(cell=>'<span class="qcell">'+fmt(cell)+'</span>').join("")
+    +'</div>').join("")+'</div>';
+}
+function qHTML(raw){
+  const text=String(raw||"").trim();
+  let m=text.match(/\[\[(.+?)\]\]/);
+  if(m){
+    const rows=m[1].split(/\]\s*[،,]\s*\[/).map(r=>r.split(/[،,]/).map(x=>x.trim()));
+    if(rows.length>=1&&rows.every(r=>r.length>=2))
+      return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
+        +qTableHTML(rows)
+        +(text.slice(m.index+m[0].length).trim()
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+  }
+  m=text.match(/\|([^|]+؛[^|]+)\|/);
+  if(m){
+    const rows=m[1].split("؛").map(r=>r.trim().split(/\s+/));
+    if(rows.length>=1&&rows.every(r=>r.length>=2))
+      return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
+        +qTableHTML(rows)
+        +(text.slice(m.index+m[0].length).trim()
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+  }
+  m=text.match(/([سصع])\s*=\s*([0-9٠-٩.,،\-\s]+?)\s*[—–-]\s*([سصع])\s*=\s*([0-9٠-٩.,،\-\s]+)/);
+  if(m){
+    const a=m[2].split(/[،,]/).map(x=>x.trim()).filter(Boolean),b=m[4].split(/[،,]/).map(x=>x.trim()).filter(Boolean);
+    if(a.length>=3&&a.length===b.length)
+      return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
+        +qTableHTML([[m[1],...a],[m[3],...b]])
+        +(text.slice(m.index+m[0].length).trim()
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+  }
+  let heads;
+  if(text.includes("العمود")){
+    const all=[...text.matchAll(/\(([أبج])ـ?\)\s*/g)];
+    let start=-1;
+    all.forEach((h,i)=>{if(h[1]==="أ"&&all[i+1]&&all[i+1][1]==="ب")start=i});
+    heads=start>=0?all.slice(start)
+      :[...text.matchAll(/(?<=^|[\s:：])(?:العمود\s+)?\(?([أبجده])\)?\s*[:：]\s*/g)];
+  }else heads=[...text.matchAll(/(?<=^|[\s:：])(?:العمود\s+)?\(?([أبجده])\)?\s*[:：]\s*/g)];
+  const letters=heads.map(h=>h[1]);
+  if(heads.length>=2&&new Set(letters).size===letters.length&&letters[0]==="أ"){
+    const cols=heads.map((h,i)=>{
+      const end=i+1<heads.length?heads[i+1].index:text.length;
+      const body=text.slice(h.index+h[0].length,end).trim().replace(/[؛،. ]+$/,"");
+      return [h[1],body.split(/[؛،\n]/).map(x=>x.trim().replace(/[،.]$/,"")).filter(Boolean)];
+    });
+    if(cols.every(c=>c[1].length))
+      return (text.slice(0,heads[0].index).trim()
+          ?'<p class="qtext">'+fmt(text.slice(0,heads[0].index).trim())+'</p>':"")
+        +'<div class="qcols">'+cols.map(([letter,items])=>
+          '<div class="qcol"><b>العمود ('+letter+')</b>'
+          +items.map((it,i)=>'<div>'+(i+1)+'. '+fmt(it)+'</div>').join("")
+          +'</div>').join("")+'</div>';
+  }
+  const labelled=[...text.matchAll(/\(([A-Dأبجد])\)\s*/g)];
+  const labLetters=labelled.map(x=>x[1]);
+  if(labelled.length>=3&&new Set(labLetters).size===labelled.length){
+    const cols=labelled.map((hh,i)=>{
+      const end=i+1<labelled.length?labelled[i+1].index:text.length;
+      return [hh[1],[text.slice(hh.index+hh[0].length,end).trim().replace(/[؛،. ]+$/,"")]];
+    });
+    return (text.slice(0,labelled[0].index).trim()
+        ?'<p class="qtext">'+fmt(text.slice(0,labelled[0].index).trim())+'</p>':"")
+      +'<div class="qcols">'+cols.map(([letter,items])=>
+        '<div class="qcol"><b>(' +letter+')</b>'
+        +items.map(it=>'<div>'+fmt(it)+'</div>').join("")+'</div>').join("")+'</div>';
+  }
+  if(/الجدول\s+(التالي|المقابل|الآتي)/.test(text)){
+    const after=text.slice(text.indexOf(":")+1);
+    const rows=[...after.matchAll(/([A-Za-zأ-ي]+)\s*[:：]\s*([^،؛]+)/g)]
+      .map(x=>[x[1],x[2].trim()]).filter(r=>r[1]);
+    if(rows.length>=2)
+      return '<p class="qtext">'+fmt(text.slice(0,text.indexOf(":")).trim())+':</p>'
+        +qTableHTML(rows);
+  }
+  let html='<p class="qtext">'+fmt(text)+'</p>';
+  if(/الشكل\s+(المقابل|التالي|الآتي|البياني|المعطى)|بالشكل|في الشكل|يمثل الشكل|يبين الشكل|الرسم البياني(?! المناسب)|المنحنى البياني|الدائرة الموضحة|الموضح بالشكل|المبين بالشكل|opposite figure/.test(text))
+    html+='<div class="qfig">'+(/بياني|منحنى|العلاقة بين/.test(text)?"📈 ":"")
+      +'📐 الشكل موصوف في نص السؤال فوق — ارسمه على ورقة وانت بتحل</div>';
+  return html;
 }
 function todayKey(d=new Date()){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(d)}
 function addDays(key,n){const d=new Date(key+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
@@ -1064,7 +1152,27 @@ async function ensureCurriculum(){
   if(CURR&&CURR._key===currKey)return CURR;
   const data=await loadCurriculum(S.profile.key);
   CURR={subjects:filterSubjects(data.subjects),_key:currKey};
+  cleanWrongStarters(CURR);
   return CURR;
+}
+/* Cleanup (v4.9): starter lesson tasks seeded under another profile
+   (or synced from Android) whose lesson is not in THIS profile's
+   curriculum are removed; user-created tasks are never touched. */
+function cleanWrongStarters(curr){
+  if(!curr||!curr.subjects)return;
+  const lessons=new Set();
+  curr.subjects.forEach(s=>(s.units||[]).forEach(u=>(u.lessons||[])
+    .forEach(l=>lessons.add(l.t))));
+  if(!lessons.size)return;
+  const before=S.tasks.length;
+  S.tasks=S.tasks.filter(t=>{
+    const m=/^(?:راجع درس|ذاكر درس):\s*(.+)$/.exec(t.text||"");
+    if(!m)return true;
+    const isStarter=t.kind==="starter"||t.kind==="review"||t.kind==="lesson"
+      ||STARTER_TASK_TEXTS.includes(t.text);
+    return !isStarter||lessons.has(m[1].trim());
+  });
+  if(S.tasks.length!==before)save();
 }
 function subjectById(id){return CURR?CURR.subjects.find(s=>s.id===id):null}
 function lessonKey(subjectId,unitName,lessonTitle){return S.profile.key+"|"+subjectId+"|"+norm(unitName)+"|"+norm(lessonTitle)}
@@ -2153,7 +2261,7 @@ async function viewProgress(view){
          :mcqMistakes?" اختيارات":" مراجعة")+')</button>'
        +(excludedMistakes?'<p class="small faint" style="line-height:1.9">وفيه '+excludedMistakes+' خطأ من غير إجابة أو اختيارات متسجلة، فمش هيدخل الامتحان.</p>':"")
        +[...S.mistakes].reverse().map(m=>'<div class="list-item"><div class="txt">'
-         +'<div style="line-height:1.9">'+fmt(m.q)+"</div>"
+         +qHTML(m.q)
          +'<div class="faint small">'+esc(m.subjectName||"")+(m.lesson?" • "+esc(m.lesson):"")
          +(m.correctText?" • الصح: "+esc(m.correctText):"")+"</div>"
          +(m.explanation?'<div class="muted small" style="line-height:1.85">'+fmt(m.explanation)+"</div>":"")
@@ -2376,7 +2484,7 @@ async function renderExam(){
     +qs.map((q,i)=>{
       const sel=examState.answers[i];
       return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)+"</div>"
-      +'<p class="qtext">'+fmt(q.q)+"</p>"
+      +qHTML(q.q)
       +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
       +'<div class="options">'+(q.options||[]).map((op,oi)=>{
           let cls="option press";
@@ -2483,7 +2591,7 @@ async function renderEssay(){
       return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)
       +'<span class="badge">'+(essayType(q)==="problem"?"مسألة":"نظري")+'</span>'
       +'<span class="badge num">'+(q.marks||0)+" درجة</span></div>"
-      +'<p class="qtext">'+fmt(q.q)+"</p>"
+      +qHTML(q.q)
       +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
       +'<div class="field" style="margin-top:14px"><label>إجابتك</label>'
       +'<textarea class="input" data-essay-answer="'+i+'" placeholder="اكتب إجابتك هنا زي ما هتكتبها في الامتحان…" '+(done?"readonly":"")+">"
@@ -2736,7 +2844,7 @@ function renderMistakeExam(){
         +'<span class="badge">'+(it.kind==="mcq"?"اختيارات":"مراجعة")+"</span>"
         +(done?'<span class="badge">'+(solved?"اتصلحت ✅":"لسه ❌")+"</span>":"")
         +"</div>"
-        +'<p class="qtext">'+fmt(m.q)+"</p>"
+        +qHTML(m.q)
         +(m.source?'<p class="src">المصدر: '+esc(m.source)+"</p>":"")
         +body+"</article>"}).join("")+"</div>"
       +(done?"":'<button class="btn block press" id="me-submit" style="margin-top:20px;min-height:58px;font-size:18px">سلّم الامتحان ✓</button>')

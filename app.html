@@ -1152,7 +1152,7 @@ async function ensureCurriculum(){
   if(CURR&&CURR._key===currKey)return CURR;
   const data=await loadCurriculum(S.profile.key);
   CURR={subjects:filterSubjects(data.subjects),_key:currKey};
-  cleanWrongStarters(CURR);
+  migrateChemSplits();cleanWrongStarters(CURR);
   return CURR;
 }
 /* Cleanup (v4.9): starter lesson tasks seeded under another profile
@@ -1175,6 +1175,23 @@ function cleanWrongStarters(curr){
   if(S.tasks.length!==before)save();
 }
 function subjectById(id){return CURR?CURR.subjects.find(s=>s.id===id):null}
+const CHEM_SPLIT_OLD_TO_NEW={"السلسلة الانتقالية الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "الخصائص العامة للسلسلة الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "فلز الحديد والسبائك": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "خواص الحديد وأكاسيده": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "التحليل الكيميائي الوصفي والكشف عن الأنيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "الكشف عن الكاتيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "التحليل الكيميائي الكمي": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "النظام المتزن ومعدل التفاعل الكيميائي": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير تركيز المواد المتفاعلة على معدل التفاعل": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير درجة الحرارة على معدل التفاعل والاتزان": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الاتزان الأيوني": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الخلايا الجلفانية وقياس جهود الأقطاب": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الجلفانية وإنتاج الطاقة الكهربية": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تآكل المعادن": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الإلكتروليتية وقوانين فاراداي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تطبيقات على التحليل الكهربي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"]};
+function migrateChemSplits(){
+  let changed=false;
+  for(const t of S.tasks||[]){let title=t.title||"";
+    for(const[old,news]of Object.entries(CHEM_SPLIT_OLD_TO_NEW))
+      if(title.includes(old)){title=title.split(old).join(news[0]);changed=true}
+    t.title=title}
+  for(const b of S.backlog||[])if(CHEM_SPLIT_OLD_TO_NEW[b.lesson]){b.lesson=CHEM_SPLIT_OLD_TO_NEW[b.lesson][0];changed=true}
+  const done=new Set(S.done||[]);
+  for(const k of [...done])for(const[old,news]of Object.entries(CHEM_SPLIT_OLD_TO_NEW))
+    if(k.endsWith("|"+norm(old))){for(const n of news)done.add(k.slice(0,k.length-norm(old).length)+norm(n));changed=true}
+  S.done=[...done];if(changed)save();
+}
+async function loadTextbook(){
+  if(cache.textbook)return cache.textbook;
+  cache.textbook=await fetchJSON("data/textbook-3.json");return cache.textbook;
+}
 function lessonKey(subjectId,unitName,lessonTitle){return S.profile.key+"|"+subjectId+"|"+norm(unitName)+"|"+norm(lessonTitle)}
 function matchBankLesson(bank,lessonTitle,unitName){
   if(!bank||!Array.isArray(bank.lessons))return null;
@@ -1989,6 +2006,7 @@ function viewSubject(view,subjectId){
     +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
     +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
       +(u.term?'<span class="badge">'+esc(u.term)+"</span>":"")+"</div>"
+      +(S.profile.grade===3&&(u.lessons||[]).length?'<div class="card glass" style="margin:10px 0;padding:14px"><h3 style="margin:0">🏆 امتحان شامل على الباب</h3><p class="muted small">اختياري + مقالي — من كل دروس الباب، أسئلة بتتجدد</p><div class="action-grid"><button class="btn press" data-chapter-exam data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">📝 شامل اختياري</button><button class="btn violet press" data-chapter-essay data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">✍️ شامل مقالي</button></div></div>':"")
       +((u.lessons||[]).length?"":'<div class="muted small">دروسها قريباً</div>')
       +(u.lessons||[]).map(l=>{const done=S.done.includes(lessonKey(s.id,u.name,l.t));
         return '<button class="lesson-row press '+(done?"done-l":"")+'" data-open-lesson data-sid="'+esc(s.id)
@@ -1996,6 +2014,8 @@ function viewSubject(view,subjectId){
         +'<span>'+(done?"✅":"📄")+'</span><span class="t">'+esc(l.t)+"</span><span>‹</span></button>"}).join("")
       +"</section>").join("");
   $("#back").onclick=()=>go("lessons");
+  $$("[data-chapter-exam]").forEach(b=>b.onclick=()=>go("lessons",{type:"exam",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
+  $$("[data-chapter-essay]").forEach(b=>b.onclick=()=>go("lessons",{type:"essay",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
   bindLessonRows();
 }
 let mediaRecorder=null,recChunks=[],recording=false;
@@ -2023,6 +2043,7 @@ async function viewLesson(view,v){
                :'<button class="btn violet press" id="exam-essay">✍️ امتحان مقالي</button>')
     +"</div>"
     +(isArabic?'<p class="small muted">امتحانات العربي لسه بتتجهز — قريباً إن شاء الله.</p>':"")
+    +(S.profile.grade===3?'<div class="action-grid" style="margin-top:11px"><button class="btn press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div>':"")
     +'<div class="action-grid" style="margin-top:11px">'
     +'<button class="btn '+(done?"ghost":"green")+' press" id="toggle-done">'+(done?"↩️ رجّعه مش منجز":"✅ علّم كمنجز")+"</button>"
     +'<button class="btn ghost press" id="add-backlog">📌 ضيف للمتراكم</button></div></section>'
@@ -2046,6 +2067,25 @@ async function viewLesson(view,v){
       toast("الدرس ده أصلاً في المتراكم 📌");return}
     S.backlog.push({id:uid(),subjectId:s.id,subjectName:s.name,lesson:v.lesson,unit:v.unit,priority:"mid",done:false,created:todayKey()});
     save();toast("اتضاف للمتراكم 📌")};
+  const tbBtn=$("#textbook-btn");
+  if(tbBtn)tbBtn.onclick=async()=>{
+    const zone=$("#textbook-zone");zone.innerHTML=loadingHTML("بنجهّز أسئلة كتاب المدرسة…");
+    try{const book=await loadTextbook();
+      const lessons=(book.subjects[s.id]||{}).lessons||{};
+      const key=Object.keys(lessons).find(k=>norm(k)===norm(v.lesson));
+      const qs=key?lessons[key]:[];
+      if(!qs.length){zone.innerHTML='<div class="empty">📚 لسه مفيش أسئلة كتاب مدرسة للدرس ده</div>';return}
+      zone.innerHTML='<h3>📚 أسئلة كتاب المدرسة — '+qs.length+' سؤال</h3>'+qs.map((q,i)=>
+        '<section class="card glass" style="margin:10px 0"><p class="muted small">'+(i+1)+'. '+esc(q.typeLabel||"")+'</p>'
+        +'<p>'+esc(q.q)+'</p>'
+        +((q.options||[]).map((o,oi)=>'<p>'+("أبجدهو"[oi]||oi)+' ) '+esc(o)+'</p>').join(""))
+        +'<p class="muted small">'+esc(q.source)+'</p>'
+        +'<button class="btn ghost press" data-tb-show="'+i+'">👁️ إظهار الإجابة النموذجية</button>'
+        +'<div id="tb-ans-'+i+'" style="display:none;margin-top:10px">'+esc(q.answer||"الإجابة النموذجية بتجهز")+'</div></section>').join("");
+      $$("[data-tb-show]").forEach(b=>b.onclick=()=>{const a=$("#tb-ans-"+b.dataset.tbShow);
+        const show=a.style.display==="none";a.style.display=show?"":"none";
+        b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"});
+    }catch(e){zone.innerHTML='<div class="empty">معرفناش نحمّل أسئلة كتاب المدرسة.</div>'}};
   renderRecordings(lk);
   renderPhotos(lk);
 }
@@ -2076,7 +2116,26 @@ async function renderRecordings(lk){
         const blob=new Blob(recChunks,{type:mediaRecorder.mimeType||"audio/webm"});
         try{await idb.put("rec",{id:uid(),lessonKey:lk,blob,date:Date.now()});toast("اتحفظ التسجيل 🎙️")}
         catch(e){toast("معرفناش نحفظ التسجيل على الجهاز")}
-        renderRecordings(lk);
+        const tbBtn=$("#textbook-btn");
+  if(tbBtn)tbBtn.onclick=async()=>{
+    const zone=$("#textbook-zone");zone.innerHTML=loadingHTML("بنجهّز أسئلة كتاب المدرسة…");
+    try{const book=await loadTextbook();
+      const lessons=(book.subjects[s.id]||{}).lessons||{};
+      const key=Object.keys(lessons).find(k=>norm(k)===norm(v.lesson));
+      const qs=key?lessons[key]:[];
+      if(!qs.length){zone.innerHTML='<div class="empty">📚 لسه مفيش أسئلة كتاب مدرسة للدرس ده</div>';return}
+      zone.innerHTML='<h3>📚 أسئلة كتاب المدرسة — '+qs.length+' سؤال</h3>'+qs.map((q,i)=>
+        '<section class="card glass" style="margin:10px 0"><p class="muted small">'+(i+1)+'. '+esc(q.typeLabel||"")+'</p>'
+        +'<p>'+esc(q.q)+'</p>'
+        +((q.options||[]).map((o,oi)=>'<p>'+("أبجدهو"[oi]||oi)+' ) '+esc(o)+'</p>').join(""))
+        +'<p class="muted small">'+esc(q.source)+'</p>'
+        +'<button class="btn ghost press" data-tb-show="'+i+'">👁️ إظهار الإجابة النموذجية</button>'
+        +'<div id="tb-ans-'+i+'" style="display:none;margin-top:10px">'+esc(q.answer||"الإجابة النموذجية بتجهز")+'</div></section>').join("");
+      $$("[data-tb-show]").forEach(b=>b.onclick=()=>{const a=$("#tb-ans-"+b.dataset.tbShow);
+        const show=a.style.display==="none";a.style.display=show?"":"none";
+        b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"});
+    }catch(e){zone.innerHTML='<div class="empty">معرفناش نحمّل أسئلة كتاب المدرسة.</div>'}};
+  renderRecordings(lk);
       };
       mediaRecorder.start();recording=true;renderRecordings(lk);
     }catch(e){toast("محتاجين إذن الميكروفون عشان نسجل 🎙️")}
@@ -2423,6 +2482,16 @@ function examShell(inner){
 }
 async function loadLessonQuestions(subjectId,unit,lesson,kind){
   const bank=await loadBank(subjectId,kind);
+  if(lesson==="__chapter__"){
+    const curr=await ensureCurriculum();
+    const subj=curr.subjects.find(x=>x.id===subjectId);
+    const u=subj&&(subj.units||[]).find(x=>x.name===unit);
+    const parts=(u?u.lessons||[]:[]).map(l=>matchBankLesson(bank,l.t,unit)).filter(Boolean);
+    const pooled=[];let i=0;
+    while(parts.some(e=>i<(e.questions||[]).length)){
+      for(const e of parts)if(i<(e.questions||[]).length)pooled.push(e.questions[i]);i++}
+    const seen=new Set();return pooled.filter(q=>!seen.has(String(q.id))&&seen.add(String(q.id)));
+  }
   const entry=matchBankLesson(bank,lesson,unit);
   return entry&&Array.isArray(entry.questions)?entry.questions:[];
 }

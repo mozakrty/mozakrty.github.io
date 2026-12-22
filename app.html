@@ -1331,7 +1331,6 @@ async function render(){
   if(route.view&&route.view.type==="exam")return renderExam();
   if(route.view&&route.view.type==="essay")return renderEssay();
   if(route.view&&route.view.type==="mistakeExam")return renderMistakeExam();
-  if(route.view&&route.view.type==="listening")return renderListening();
   if(route.view&&route.view.type==="paragraph")return renderParagraph();
   app.innerHTML=shellHTML('<div id="view">'+loadingHTML()+'</div>');bindShell();
   const view=$("#view");
@@ -2038,9 +2037,9 @@ function viewSubject(view,subjectId){
     +'<div class="muted">'+p.done+" من "+p.total+' درس • <span class="num">'+p.pct+"</span>%</div></div></div>"
     +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
     +(S.profile.grade===3&&s.id==="english"
-      ?'<section class="card glass rise" style="margin-bottom:16px"><h3 style="margin:0">تدريب إنجليزي إضافي 🎧✍️</h3>'
-       +'<p class="muted small">استماع بصوت وكتابة براجراف بخطوات — تدريب على نمط الامتحان، مش أسئلة وزارية</p>'
-       +'<div class="action-grid"><button class="btn press" id="go-listening">🎧 تدريب استماع</button>'
+      ?'<section class="card glass rise" style="margin-bottom:16px"><h3 style="margin:0">تدريب إنجليزي إضافي ✍️</h3>'
+       +'<p class="muted small">كتابة براجراف بخطوات — تدريب على نمط الامتحان، مش أسئلة وزارية</p>'
+       +'<div class="action-grid">'
        +'<button class="btn violet press" id="go-paragraph">✍️ تدريب كتابة البراجراف</button></div></section>'
       :"")
     +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
@@ -2053,7 +2052,6 @@ function viewSubject(view,subjectId){
         +'<span>'+(done?"✅":"📄")+'</span><span class="t">'+esc(l.t)+"</span><span>‹</span></button>"}).join("")
       +"</section>").join("");
   $("#back").onclick=()=>go("lessons");
-  const gl=$("#go-listening");if(gl)gl.onclick=()=>go("lessons",{type:"listening",subjectId:s.id});
   const gp=$("#go-paragraph");if(gp)gp.onclick=()=>go("lessons",{type:"paragraph",subjectId:s.id});
   $$("[data-chapter-exam]").forEach(b=>b.onclick=()=>go("lessons",{type:"exam",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
   $$("[data-chapter-essay]").forEach(b=>b.onclick=()=>go("lessons",{type:"essay",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
@@ -3019,16 +3017,12 @@ async function gradeEssay(q,answer){
   }
 }
 
-/* ================= English listening + paragraph training (v5.3) =================
-   Original training material, labelled «سؤال تدريبي — استماع» /
-   «تدريب كتابة — مش سؤال وزاري», never Ministry questions. Same
-   content/behaviour as the app (EnglishTraining.kt). Best scores in
-   the profile's scores (id listen-<set> / para-<topic>). */
-let listeningState=null,paragraphState=null;
-async function loadListening(){
-  if(cache.listening)return cache.listening;
-  cache.listening=await fetchJSON("data/listening-3.json");return cache.listening;
-}
+/* ================= English paragraph training (v5.3) =================
+   Original training material, labelled «تدريب كتابة — مش سؤال
+   وزاري», never Ministry questions. Same content/behaviour as
+   the app (EnglishTraining.kt). Best scores in the profile's
+   scores (id para-<topic>). */
+let paragraphState=null;
 async function loadParagraphTopics(){
   if(cache.paragraph)return cache.paragraph;
   cache.paragraph=await fetchJSON("data/paragraph-3.json");return cache.paragraph;
@@ -3039,7 +3033,7 @@ function trainingHead(title,sub){
 }
 function bindTrainingBack(){
   const b=$("#train-back");
-  if(b)b.onclick=()=>{listeningState=null;paragraphState=null;
+  if(b)b.onclick=()=>{paragraphState=null;
     go("lessons",{type:"subject",subjectId:"english"})};
 }
 function saveTrainingScore(id,title,score,total,kind,keepBest){
@@ -3048,102 +3042,6 @@ function saveTrainingScore(id,title,score,total,kind,keepBest){
   S.scores=S.scores.filter(x=>x.id!==id);
   S.scores.push({id,title,score,total,date:todayKey(),kind});
   save();
-}
-async function renderListening(){
-  const app=$("#app");
-  if(!listeningState){
-    listeningState={phase:"loading",sets:null,openId:null,answers:{},submitted:false,speed:1};
-    app.innerHTML=examShell(trainingHead("🎧 تدريب استماع","إنجليزي — تالتة ثانوي")+loadingHTML("بنجهّز تدريبات الاستماع…"));
-    bindShell();bindTrainingBack();
-    try{listeningState.sets=await loadListening();listeningState.phase="list"}
-    catch(e){listeningState.phase="error"}
-    if(route.view&&route.view.type==="listening")renderListening();
-    return;
-  }
-  const st=listeningState,head=trainingHead("🎧 تدريب استماع","إنجليزي — تالتة ثانوي");
-  if(st.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل تدريبات الاستماع.","listen-retry"));
-    bindShell();bindTrainingBack();
-    $("#listen-retry").onclick=()=>{listeningState=null;renderListening()};return}
-  const open=(st.sets||[]).find(s=>s.id===st.openId);
-  if(!open){
-    let lastUnit="",rows="";
-    for(const set of st.sets||[]){
-      if(set.unit!==lastUnit){lastUnit=set.unit;
-        rows+='<h3 style="margin:18px 0 8px">'+esc(set.unit)+"</h3>"}
-      const best=S.scores.find(x=>x.id==="listen-"+set.id);
-      rows+='<section class="card glass rise" style="margin-bottom:10px"><div class="ltr"><b>🎧 '+esc(set.title)+"</b></div>"
-        +'<p class="muted small">'+esc(set.source)+" • "+set.questions.length+" أسئلة"
-        +(best?" • أحسن نتيجة: "+best.score+" من "+best.total:"")+"</p>"
-        +'<button class="btn press" data-listen-open="'+esc(set.id)+'">ابدأ الاستماع 🎧</button></section>';
-    }
-    app.innerHTML=examShell(head
-      +'<p class="muted">اسمع التسجيل وجاوب على ٥ أسئلة — النص المسموع بيظهر بعد التسليم بس. كلها أسئلة تدريبية على نمط الامتحان.</p>'+rows);
-    bindShell();bindTrainingBack();
-    $$("[data-listen-open]").forEach(b=>b.onclick=()=>{
-      st.openId=b.dataset.listenOpen;st.answers={};st.submitted=false;st.speed=1;
-      renderListening();window.scrollTo(0,0)});
-    return;
-  }
-  const done=st.submitted;
-  const score=done?open.questions.filter((q,i)=>st.answers[i]===q.correct).length:0;
-  app.innerHTML=examShell(head
-    +'<button class="back-btn press" id="listen-list">→ كل تدريبات الاستماع</button>'
-    +'<section class="card glass rise"><div class="ltr"><h2 style="margin:0">🎧 '+esc(open.title)+"</h2></div>"
-    +'<p class="muted small">'+esc(open.unit)+" • "+esc(open.source)+"</p>"
-    +'<p>اسمع الأول وبعدين جاوب 🎧</p>'
-    +'<audio id="listen-audio" controls preload="metadata" style="width:100%" src="data/'+esc(open.audio)+'"></audio>'
-    +'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">'
-    +'<button class="btn ghost press" id="listen-replay">🔁 إعادة الاستماع</button>'
-    +[0.75,1,1.25].map(s=>'<button class="chip press '+(st.speed===s?"on":"")+'" data-speed="'+s+'">'+s+"×</button>").join("")
-    +"</div></section>"
-    +(done?'<section class="card glass score-hero rise" style="margin-top:16px"><div class="big-score num">'
-        +score+" / "+open.questions.length+"</div>"
-        +'<div class="row" style="justify-content:center"><button class="btn press" id="listen-retry2">حاول تاني 🔁</button></div></section>':"")
-    +'<div class="exam-list" style="margin-top:16px">'
-    +open.questions.map((q,i)=>{
-      const sel=st.answers[i];
-      return '<article class="qcard glass rise"><b>سؤال '+(i+1)+'</b> <span class="badge training">'+esc(open.source)+"</span>"
-      +'<p class="qtext ltr">'+esc(q.q)+"</p>"
-      +'<div class="options">'+q.options.map((op,oi)=>{
-          let cls="option press";
-          if(done&&oi===q.correct)cls+=" correct";
-          else if(done&&oi===sel)cls+=" wrong";
-          else if(!done&&oi===sel)cls+=" sel";
-          return '<button class="'+cls+'" data-lanswer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
-            +'<span class="letter">'+["أ","ب","ج","د"][oi]+'</span><span class="ltr">'+esc(op)+"</span></button>"}).join("")
-      +"</div>"
-      +(done&&q.explanation?'<div class="explain">💡 '+esc(q.explanation)+"</div>":"")
-      +"</article>"}).join("")
-    +"</div>"
-    +(done
-      ?'<section class="card glass rise" style="margin-top:16px"><h3>النص المسموع 📜</h3><div class="ltr">'
-        +open.transcript.split("\n").map(line=>{
-            const sp=line.split(":")[0];
-            return "<p>"+(sp&&sp.length<20?"<b>"+esc(sp)+":</b>"+esc(line.slice(sp.length+1)):esc(line))+"</p>"}).join("")
-        +"</div></section>"
-      :'<button class="btn block press" id="listen-submit" style="margin-top:20px;min-height:58px;font-size:18px">تسليم ✅</button>'));
-  bindShell();bindTrainingBack();
-  $("#listen-list").onclick=()=>{st.openId=null;renderListening();window.scrollTo(0,0)};
-  const audio=$("#listen-audio");
-  if(audio)audio.playbackRate=st.speed;
-  $("#listen-replay").onclick=()=>{if(audio){audio.currentTime=0;audio.playbackRate=st.speed;audio.play()}};
-  $$("[data-speed]").forEach(b=>b.onclick=()=>{st.speed=+b.dataset.speed;
-    if(audio)audio.playbackRate=st.speed;
-    $$("[data-speed]").forEach(x=>x.classList.toggle("on",+x.dataset.speed===st.speed))});
-  $$("[data-lanswer]").forEach(b=>b.onclick=()=>{
-    const[i,oi]=b.dataset.lanswer.split(":").map(Number);
-    st.answers[i]=oi;renderListening()});
-  const submit=$("#listen-submit");
-  if(submit)submit.onclick=()=>{
-    if(Object.keys(st.answers).length<open.questions.length){
-      toast("جاوب على كل الأسئلة الأول");return}
-    if(audio)audio.pause();
-    const sc=open.questions.filter((q,i)=>st.answers[i]===q.correct).length;
-    saveTrainingScore("listen-"+open.id,"🎧 استماع — "+open.title,sc,
-      open.questions.length,"listening",true);
-    st.submitted=true;renderListening();window.scrollTo(0,0)};
-  const retry=$("#listen-retry2");
-  if(retry)retry.onclick=()=>{st.answers={};st.submitted=false;renderListening();window.scrollTo(0,0)};
 }
 function paraWordCount(text){return text.trim()?text.trim().split(/\s+/).length:0}
 function paraStem(w){

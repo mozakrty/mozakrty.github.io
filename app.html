@@ -494,6 +494,56 @@ function toast(msg){const z=$("#toast-zone");z.innerHTML='<div class="toast"><sp
    The legacy mozakrty-web-v1 single state migrates into its profile's dataset
    (pending, adopted into the first chosen profile, if it has no profile yet)
    and keeps being written as a mirror of the active state for downgrade. */
+const CHEM_SPLIT_OLD_TO_NEW={"السلسلة الانتقالية الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "الخصائص العامة للسلسلة الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "فلز الحديد والسبائك": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "خواص الحديد وأكاسيده": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "التحليل الكيميائي الوصفي والكشف عن الأنيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "الكشف عن الكاتيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "التحليل الكيميائي الكمي": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "النظام المتزن ومعدل التفاعل الكيميائي": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير تركيز المواد المتفاعلة على معدل التفاعل": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير درجة الحرارة على معدل التفاعل والاتزان": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الاتزان الأيوني": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الخلايا الجلفانية وقياس جهود الأقطاب": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الجلفانية وإنتاج الطاقة الكهربية": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تآكل المعادن": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الإلكتروليتية وقوانين فاراداي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تطبيقات على التحليل الكهربي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"]};
+function cleanChemTitle(title){
+  const marker="التوزيع الإلكتروني لعناصر";
+  if(!title||!title.includes(marker))return title;
+  const first=title.indexOf(marker),prefix=title.slice(0,first).trim(),
+    suffix=title.slice(first+marker.length).trim(),
+    occurrences=title.split(marker).length-1;
+  if(occurrences===1&&suffix==="السلسلة الانتقالية الأولى"&&
+    !["الأهمية الاقتصادية","حالات التأكسد","الخواص العامة"].some(x=>prefix.includes(x)))
+    return title;
+  const lectures=CHEM_SPLIT_OLD_TO_NEW["السلسلة الانتقالية الأولى"];
+  const lesson=prefix.includes("الأهمية الاقتصادية")?lectures[1]
+    :prefix.includes("حالات التأكسد")?lectures[2]
+    :prefix.includes("الخواص العامة")?lectures[3]:lectures[0];
+  const taskPrefix=prefix.endsWith(":")?prefix+" ":prefix.includes(": ")?prefix.slice(0,prefix.lastIndexOf(": ")) + ": ":"";
+  return taskPrefix+lesson;
+}
+
+function cleanChemState(st){
+  if(!st||typeof st!=="object")return st;
+  const allNews=Object.values(CHEM_SPLIT_OLD_TO_NEW).flat();
+  const cleanValue=value=>{
+    if(typeof value!=="string"||!value)return value;
+    let title=cleanChemTitle(value);
+    if(!allNews.some(n=>title.includes(n)))
+      for(const[old,news]of Object.entries(CHEM_SPLIT_OLD_TO_NEW)){
+        if(title===old)title=news[0];
+        else if(title.endsWith(": "+old))title=title.slice(0,-old.length)+news[0];
+      }
+    return title;
+  };
+  for(const t of st.tasks||[]){
+    if(typeof t.text==="string")t.text=cleanValue(t.text);
+    if(typeof t.title==="string")t.title=cleanValue(t.title);
+    if(!t.text&&t.title)t.text=t.title;
+  }
+  for(const b of st.backlog||[]){
+    if(typeof b.lesson==="string")b.lesson=cleanValue(b.lesson);
+    if(typeof b.text==="string")b.text=cleanValue(b.text);
+    if(typeof b.title==="string")b.title=cleanValue(b.title);
+    if(!b.lesson&&(b.text||b.title))b.lesson=b.text||b.title;
+    if(b.lesson&&!b.text)b.text=b.lesson;
+  }
+  return st;
+}
+function cleanAllChemStates(){
+  for(const st of Object.values(profileStates||{}))cleanChemState(st);
+  if(pendingState)cleanChemState(pendingState);
+  if(typeof S!=="undefined"&&S)cleanChemState(S);
+}
 const LS_KEY="mozakrty-web-v1";
 const PROFILES_KEY="mozakrty-web-profiles-v2";
 const SYNC_META_KEY="mozakrty-web-sync-v1";
@@ -525,7 +575,7 @@ function normalizeState(raw){
     st.profile={...st.profile,grade:+st.profile.grade};
     st.profile.key=profileKey(st.profile);
   }else st.profile=null;
-  return st;
+  return cleanChemState(st);
 }
 function freshStateForProfile(p,carry){
   const st=structuredClone(DEFAULTS);st.profile=p;
@@ -575,6 +625,7 @@ function loadInitialState(){
   pendingState=structuredClone(DEFAULTS);return pendingState;
 }
 function persistLocalState(mirrorState){
+  cleanAllChemStates();if(mirrorState)cleanChemState(mirrorState);
   const mirror=mirrorState||(activeDataKey?profileStates[activeDataKey]:pendingState)||structuredClone(DEFAULTS);
   localStorage.setItem(PROFILES_KEY,JSON.stringify(
     {activeKey:activeDataKey,profiles:profileStates,pending:pendingState||null}));
@@ -592,6 +643,7 @@ function touchSyncMeta(key,ts){
   return now;
 }
 function save(){
+  cleanAllChemStates();
   localRevision++;
   if(activeDataKey)profileStates[activeDataKey]=S;else pendingState=S;
   try{persistLocalState(S)}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
@@ -611,6 +663,7 @@ function resetTransientState(resetRoute){
   examState=null;essayState=null;mistakeExamState=null;
 }
 function installActiveState(key,state){
+  cleanChemState(state);
   profileStates[key]=state;activeDataKey=key;S=state;
   resetTransientState();applyTheme();
 }
@@ -685,7 +738,7 @@ function syncSnapshot(state){
   const src=state||S,out={};
   for(const f of SYNC_FIELDS)out[f]=src[f]===undefined?structuredClone(DEFAULTS[f]):src[f];
   out.settings={theme:src.settings&&src.settings.theme==="light"?"light":"dark",examDate:(src.settings&&src.settings.examDate)||"",moasserSeeded:!!(src.settings&&src.settings.moasserSeeded)};
-  return JSON.parse(JSON.stringify(out));
+  return cleanChemState(JSON.parse(JSON.stringify(out)));
 }
 const STARTER_TASK_TEXTS=["راجع درس قديم من المتراكم","ذاكر درس جديد من منهجك","احفظ ٥ كلمات إنجليزي جديدة"];
 /* "Meaningful" = real study data, beyond a fresh profile + starter tasks,
@@ -764,6 +817,8 @@ function mergeSyncProfiles(local,cloud,opts){
   local=local||{schema:2,activeKey:null,profiles:{},updatedAt:0};
   cloud=cloud||{schema:2,activeKey:null,profiles:{},updatedAt:0};
   const profiles={},conflicts=[];
+  for(const w of [local,cloud])for(const e of Object.values(w.profiles||{}))
+    if(e&&e.snapshot)e.snapshot=syncSnapshot(e.snapshot);
   const keys=[...new Set([...Object.keys(local.profiles||{}),...Object.keys(cloud.profiles||{})])].sort();
   for(const key of keys){
     const l=local.profiles[key],c=cloud.profiles[key];
@@ -1211,40 +1266,14 @@ function cleanWrongStarters(curr){
   if(S.tasks.length!==before)save();
 }
 function subjectById(id){return CURR?CURR.subjects.find(s=>s.id===id):null}
-const CHEM_SPLIT_OLD_TO_NEW={"السلسلة الانتقالية الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "الخصائص العامة للسلسلة الأولى": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "فلز الحديد والسبائك": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "خواص الحديد وأكاسيده": ["التوزيع الإلكتروني لعناصر السلسلة الانتقالية الأولى", "الأهمية الاقتصادية لعناصر السلسلة الانتقالية الأولى", "حالات التأكسد لعناصر السلسلة الانتقالية الأولى", "الخواص العامة لعناصر السلسلة الانتقالية الأولى", "تجهيز واختزال خام الحديد وإنتاج السبائك", "خواص الحديد وتفاعلاته"], "التحليل الكيميائي الوصفي والكشف عن الأنيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "الكشف عن الكاتيونات": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "التحليل الكيميائي الكمي": ["أنيونات المجموعة الأولى", "أنيونات المجموعة الثانية والثالثة", "الكاتيونات", "المعايرة", "التخفيف والمخلوط", "التطاير والترسيب"], "النظام المتزن ومعدل التفاعل الكيميائي": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير تركيز المواد المتفاعلة على معدل التفاعل": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "تأثير درجة الحرارة على معدل التفاعل والاتزان": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الاتزان الأيوني": ["الاتزان الكيميائي", "العوامل التي تؤثر في معدل سرعة أي تفاعل كيميائي", "درجة الحرارة والضغط والعامل الحفاز والضوء", "الاتزان الأيوني", "التميؤ"], "الخلايا الجلفانية وقياس جهود الأقطاب": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الجلفانية وإنتاج الطاقة الكهربية": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تآكل المعادن": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "الخلايا الإلكتروليتية وقوانين فاراداي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"], "تطبيقات على التحليل الكهربي": ["الكيمياء الكهربية", "قياس جهود الأقطاب", "الخلايا الجلفانية وإنتاج الطاقة الكهربية", "بطارية الليثيوم وتآكل المعادن", "الخلايا الإلكتروليتية التحليلية", "قوانين فاراداي"]};
-function cleanChemTitle(title){
-  const marker="التوزيع الإلكتروني لعناصر";
-  if(!title||!title.includes(marker))return title;
-  const first=title.indexOf(marker),prefix=title.slice(0,first).trim(),
-    suffix=title.slice(first+marker.length).trim(),
-    occurrences=title.split(marker).length-1;
-  if(occurrences===1&&suffix==="السلسلة الانتقالية الأولى"&&
-    !["الأهمية الاقتصادية","حالات التأكسد","الخواص العامة"].some(x=>prefix.includes(x)))
-    return title;
-  const lectures=CHEM_SPLIT_OLD_TO_NEW["السلسلة الانتقالية الأولى"];
-  const lesson=prefix.includes("الأهمية الاقتصادية")?lectures[1]
-    :prefix.includes("حالات التأكسد")?lectures[2]
-    :prefix.includes("الخواص العامة")?lectures[3]:lectures[0];
-  const taskPrefix=prefix.includes(": ")?prefix.slice(0,prefix.lastIndexOf(": "))+": ":"";
-  return taskPrefix+lesson;
-}
 function migrateChemSplits(){
-  let changed=false;
-  const allNews=Object.values(CHEM_SPLIT_OLD_TO_NEW).flat();
-  for(const t of S.tasks||[]){let title=cleanChemTitle(t.title||"");
-    if(!allNews.some(n=>title.includes(n)))
-      for(const[old,news]of Object.entries(CHEM_SPLIT_OLD_TO_NEW)){
-        if(title===old)title=news[0];
-        else if(title.endsWith(": "+old))title=title.slice(0,-old.length)+news[0];}
-    if(title!==t.title)changed=true;
-    t.title=title}
-  for(const b of S.backlog||[]){const cleaned=cleanChemTitle(b.lesson||"");
-    if(cleaned!==b.lesson){b.lesson=cleaned;changed=true}
-    if(CHEM_SPLIT_OLD_TO_NEW[b.lesson]){b.lesson=CHEM_SPLIT_OLD_TO_NEW[b.lesson][0];changed=true}}
+  const before=JSON.stringify({p:profileStates,pending:pendingState,s:S});
+  cleanAllChemStates();
   const done=new Set(S.done||[]);
   for(const k of [...done])for(const[old,news]of Object.entries(CHEM_SPLIT_OLD_TO_NEW))
-    if(k.endsWith("|"+norm(old))){for(const n of news)done.add(k.slice(0,k.length-norm(old).length)+norm(n));changed=true}
-  S.done=[...done];if(changed)save();
+    if(k.endsWith("|"+norm(old))){for(const n of news)done.add(k.slice(0,k.length-norm(old).length)+norm(n))}
+  S.done=[...done];
+  if(JSON.stringify({p:profileStates,pending:pendingState,s:S})!==before)save();
 }
 async function loadTextbook(){
   if(cache.textbook)return cache.textbook;
@@ -1606,7 +1635,7 @@ async function viewToday(view){
   const nextLesson=nextUpLesson(curr);
   const taskRows=todays.length?todays.map(({x,arr})=>
     '<div class="list-item"><button class="check press '+(x.done?"done":"")+'" data-task="'+x.id+'" data-arr="'+arr+'" aria-label="خلصت">'+(x.done?"✓":"")+'</button>'
-    +'<div class="txt '+(x.done?"done":"")+'">'+esc(x.text||x.lesson||"")
+    +'<div class="txt '+(x.done?"done":"")+'">'+esc(cleanChemTitle(x.text||x.lesson||""))
     +(arr==="backlog"?' <span class="badge archive">من المتراكم 📌</span>':"")
     +(arr==="tasks"&&x.date<t&&!x.done?' <span class="badge archive">من يوم فات</span>':"")+'</div>'
     +(arr==="tasks"?'<button class="mini" data-deltask="'+x.id+'" aria-label="امسح">🗑️</button>':"")+'</div>').join("")
@@ -2281,7 +2310,7 @@ async function viewBacklog(view){
       '<button class="chip press '+(backlogFilter===s.id?"on":"")+'" data-blfilter="'+esc(s.id)+'">'+esc(s.name)+"</button>").join("")
     +"</div>"
     +(shown.length?shown.map(b=>'<div class="list-item"><button class="check press" data-bldone="'+b.id+'" aria-label="خلصته"></button>'
-      +'<div class="txt">'+esc(b.lesson)+'<div class="faint small">'+esc(b.subjectName||schedSubjectName(curr,b.subjectId))+" • "+prio[b.priority||"mid"]+"</div></div>"
+      +'<div class="txt">'+esc(cleanChemTitle(b.lesson))+'<div class="faint small">'+esc(b.subjectName||schedSubjectName(curr,b.subjectId))+" • "+prio[b.priority||"mid"]+"</div></div>"
       +'<button class="mini" data-bledit="'+b.id+'" aria-label="عدّل">✏️</button>'
       +'<button class="mini" data-bldel="'+b.id+'" aria-label="امسح">🗑️</button></div>').join("")
       :'<div class="empty"><span class="big">🎉</span>مفيش متراكم هنا — نضيف!</div>')

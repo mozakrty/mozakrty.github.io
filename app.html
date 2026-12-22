@@ -223,7 +223,7 @@ audio{width:100%;margin-top:8px}
 /* exam */
 .exam-head{position:sticky;top:10px;z-index:20;border-radius:22px;padding:15px 18px;margin-bottom:16px;background:var(--glass-solid)}
 .qcard{border-radius:var(--radius);padding:20px}
-.qcols{display:flex;gap:8px;margin:10px 0}.qcol{flex:1;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:10px;background:rgba(127,127,255,.07);line-height:1.9}.qtable{margin:10px 0;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:6px;display:grid;gap:4px}.qrow{display:flex;gap:4px}.qcell{flex:1;text-align:center;border-radius:8px;padding:6px;background:rgba(10,124,255,.10);font-weight:600}.qfig{margin:10px 0;border:1px solid rgba(10,124,255,.45);border-radius:14px;padding:10px 12px;background:rgba(10,124,255,.08)}
+.qcols{display:flex;gap:8px;margin:10px 0}.qcol{flex:1;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:10px;background:rgba(127,127,255,.07);line-height:1.9}.qtable{margin:10px 0;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:6px;display:grid;gap:4px}.qrow{display:flex;gap:4px}.qcell{flex:1;text-align:center;border-radius:8px;padding:6px;background:rgba(10,124,255,.10);font-weight:600}.qfig-img{margin:10px 0;border:1px solid var(--border,rgba(255,255,255,.18));border-radius:14px;padding:8px;background:#fff;text-align:center}.qfig-img img{max-width:100%;max-height:340px;border-radius:8px}.ltr{direction:ltr;text-align:left}.qfig{margin:10px 0;border:1px solid rgba(10,124,255,.45);border-radius:14px;padding:10px 12px;background:rgba(10,124,255,.08)}
 .qcard .qtext{font-size:18px;line-height:2.05;font-weight:700;margin:12px 0 4px;white-space:pre-wrap}
 .qcard .src{color:var(--faint);font-size:13px;font-weight:700;margin-top:9px;line-height:1.8}
 .options{display:grid;gap:10px;margin-top:15px}
@@ -366,7 +366,7 @@ function qTableHTML(rows){
     +r.map(cell=>'<span class="qcell">'+fmt(cell)+'</span>').join("")
     +'</div>').join("")+'</div>';
 }
-function qHTML(raw){
+function qHTML(raw,figure){
   const text=String(raw||"").trim();
   let m=text.match(/\[\[(.+?)\]\]/);
   if(m){
@@ -440,7 +440,11 @@ function qHTML(raw){
         +qTableHTML(rows);
   }
   let html='<p class="qtext">'+fmt(text)+'</p>';
-  if(/الشكل\s+(المقابل|التالي|الآتي|البياني|المعطى)|بالشكل|في الشكل|يمثل الشكل|يبين الشكل|الرسم البياني(?! المناسب)|المنحنى البياني|الدائرة الموضحة|الموضح بالشكل|المبين بالشكل|opposite figure/.test(text))
+  /* v5.3: recovered original figure replaces the draw-on-paper
+     notice; questions without one keep the notice. */
+  if(figure)html+='<div class="qfig-img"><img alt="شكل السؤال" src="data/figures/'
+    +esc(figure)+'"></div>';
+  else if(/الشكل\s+(المقابل|التالي|الآتي|البياني|المعطى)|بالشكل|في الشكل|يمثل الشكل|يبين الشكل|الرسم البياني(?! المناسب)|المنحنى البياني|الدائرة الموضحة|الموضح بالشكل|المبين بالشكل|opposite figure/.test(text))
     html+='<div class="qfig">'+(/بياني|منحنى|العلاقة بين/.test(text)?"📈 ":"")
       +'📐 الشكل موصوف في نص السؤال فوق — ارسمه على ورقة وانت بتحل</div>';
   return html;
@@ -1327,6 +1331,8 @@ async function render(){
   if(route.view&&route.view.type==="exam")return renderExam();
   if(route.view&&route.view.type==="essay")return renderEssay();
   if(route.view&&route.view.type==="mistakeExam")return renderMistakeExam();
+  if(route.view&&route.view.type==="listening")return renderListening();
+  if(route.view&&route.view.type==="paragraph")return renderParagraph();
   app.innerHTML=shellHTML('<div id="view">'+loadingHTML()+'</div>');bindShell();
   const view=$("#view");
   try{
@@ -1528,13 +1534,31 @@ async function viewToday(view){
   const greet=h<5?"لسه صاحي؟ 🌙":h<12?"صباح الخير ☀️":h<17?"نهارك سعيد 🌤️":"مساء الخير 🌙";
   const dateStr=new Intl.DateTimeFormat("ar-EG",{timeZone:"Africa/Cairo",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date());
   const t=todayKey();
-  const todays=S.tasks.filter(x=>x.date===t||(!x.done&&x.date<t));
+  /* v5.3 tasks fix: mirror the app «مذاكرة النهارده» — starter/custom
+     tasks + planned open backlog (3/day, 5 Fri/Sat, by order) +
+     backlog done today. Synced backlog tasks live in S.backlog (and
+     since v5.3 also as copies in S.tasks) — dedupe by id, backlog
+     copy wins, never delete user tasks. */
+  const backlogIds=new Set(S.backlog.map(b=>b.id));
+  const starterTasks=S.tasks.filter(x=>!backlogIds.has(x.id)&&x.kind!=="backlog"
+    &&(x.kind==="starter"||x.date===t||(!x.done&&x.date&&x.date<t)));
+  const cap=[5,6].includes(dowOfKey(t))?5:3;
+  const plannedBacklog=S.backlog.filter(b=>!b.done)
+    .map((b,i)=>[b,typeof b.order==="number"?b.order:i])
+    .sort((a,b)=>a[1]-b[1]).slice(0,cap).map(x=>x[0]);
+  const doneBacklog=S.backlog.filter(b=>b.done
+    &&(b.doneDay===epochDayOfKey(t)||b.date===t));
+  const todays=[...starterTasks.map(x=>({x,arr:"tasks"})),
+    ...doneBacklog.map(x=>({x,arr:"backlog"})),
+    ...plannedBacklog.map(x=>({x,arr:"backlog"}))];
   let curr=null;try{curr=await ensureCurriculum()}catch(e){/* today still works offline-ish */}
   const nextLesson=nextUpLesson(curr);
-  const taskRows=todays.length?todays.map(x=>
-    '<div class="list-item"><button class="check press '+(x.done?"done":"")+'" data-task="'+x.id+'" aria-label="خلصت">'+(x.done?"✓":"")+'</button>'
-    +'<div class="txt '+(x.done?"done":"")+'">'+esc(x.text)+(x.date<t&&!x.done?' <span class="badge archive">من يوم فات</span>':"")+'</div>'
-    +'<button class="mini" data-deltask="'+x.id+'" aria-label="امسح">🗑️</button></div>').join("")
+  const taskRows=todays.length?todays.map(({x,arr})=>
+    '<div class="list-item"><button class="check press '+(x.done?"done":"")+'" data-task="'+x.id+'" data-arr="'+arr+'" aria-label="خلصت">'+(x.done?"✓":"")+'</button>'
+    +'<div class="txt '+(x.done?"done":"")+'">'+esc(x.text||x.lesson||"")
+    +(arr==="backlog"?' <span class="badge archive">من المتراكم 📌</span>':"")
+    +(arr==="tasks"&&x.date<t&&!x.done?' <span class="badge archive">من يوم فات</span>':"")+'</div>'
+    +(arr==="tasks"?'<button class="mini" data-deltask="'+x.id+'" aria-label="امسح">🗑️</button>':"")+'</div>').join("")
     :'<div class="empty"><span class="big">🎉</span>مفيش مهام النهاردة — ضيف مهمة وابدأ.</div>';
   const law=S.laws.length?S.laws[lawIdx%S.laws.length]:null;
   view.innerHTML=
@@ -1589,8 +1613,15 @@ async function viewToday(view){
     +'<p class="small faint" style="text-align:center">لما المؤقت يخلص، وقتك بيتحسب في تقدمك.</p></section>'
     +"</div>";
   /* bind */
-  $$("[data-task]").forEach(b=>b.onclick=()=>{const x=S.tasks.find(t=>t.id===b.dataset.task);
-    if(x){x.done=!x.done;save();render()}});
+  $$("[data-task]").forEach(b=>b.onclick=()=>{
+    /* toggle in the correct array + keep the synced copy in sync */
+    const id=b.dataset.task,arr=b.dataset.arr==="backlog"?S.backlog:S.tasks;
+    const x=arr.find(t=>t.id===id);if(!x)return;
+    x.done=!x.done;
+    if(x.done){x.doneDay=epochDayOfKey(t);x.date=t}else{x.doneDay=0}
+    for(const other of [S.tasks,S.backlog])for(const y of other)
+      if(y.id===id&&y!==x){y.done=x.done;y.doneDay=x.doneDay;if(x.done)y.date=t}
+    save();render()});
   $$("[data-deltask]").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(t=>t.id!==b.dataset.deltask);save();render()});
   $("#task-form").onsubmit=e=>{e.preventDefault();const v=$("#task-input").value.trim();if(!v)return;
     S.tasks.push({id:uid(),text:v,done:false,date:t,kind:"custom"});save();render()};
@@ -2006,6 +2037,12 @@ function viewSubject(view,subjectId){
     +'<div class="grow"><h1 class="page" style="margin:0">'+esc(s.name)+'</h1>'
     +'<div class="muted">'+p.done+" من "+p.total+' درس • <span class="num">'+p.pct+"</span>%</div></div></div>"
     +'<div class="progress rise" style="margin:12px 0 20px"><i style="width:'+p.pct+'%"></i></div>'
+    +(S.profile.grade===3&&s.id==="english"
+      ?'<section class="card glass rise" style="margin-bottom:16px"><h3 style="margin:0">تدريب إنجليزي إضافي 🎧✍️</h3>'
+       +'<p class="muted small">استماع بصوت وكتابة براجراف بخطوات — تدريب على نمط الامتحان، مش أسئلة وزارية</p>'
+       +'<div class="action-grid"><button class="btn press" id="go-listening">🎧 تدريب استماع</button>'
+       +'<button class="btn violet press" id="go-paragraph">✍️ تدريب كتابة البراجراف</button></div></section>'
+      :"")
     +(s.units||[]).map(u=>'<section class="card glass unit rise"><div class="unit-head"><h3>'+esc(u.name)+"</h3>"
       +(u.term?'<span class="badge">'+esc(u.term)+"</span>":"")+"</div>"
       +(S.profile.grade===3&&(u.lessons||[]).length?'<div class="card glass" style="margin:10px 0;padding:14px"><h3 style="margin:0">🏆 امتحان شامل على الباب</h3><p class="muted small">42 اختياري + 42 مقالي — معتمدة من الوزارة فقط لا غير، من كل دروس الباب، ومفيش سؤال شبه التاني</p><div class="action-grid"><button class="btn press" data-chapter-exam data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">📝 شامل اختياري 42</button><button class="btn violet press" data-chapter-essay data-sid="'+esc(s.id)+'" data-unit="'+esc(u.name)+'">✍️ شامل مقالي 42</button></div></div>':"")
@@ -2016,6 +2053,8 @@ function viewSubject(view,subjectId){
         +'<span>'+(done?"✅":"📄")+'</span><span class="t">'+esc(l.t)+"</span><span>‹</span></button>"}).join("")
       +"</section>").join("");
   $("#back").onclick=()=>go("lessons");
+  const gl=$("#go-listening");if(gl)gl.onclick=()=>go("lessons",{type:"listening",subjectId:s.id});
+  const gp=$("#go-paragraph");if(gp)gp.onclick=()=>go("lessons",{type:"paragraph",subjectId:s.id});
   $$("[data-chapter-exam]").forEach(b=>b.onclick=()=>go("lessons",{type:"exam",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
   $$("[data-chapter-essay]").forEach(b=>b.onclick=()=>go("lessons",{type:"essay",subjectId:b.dataset.sid,unit:b.dataset.unit,lesson:"__chapter__"}));
   bindLessonRows();
@@ -2028,10 +2067,9 @@ async function viewLesson(view,v){
   const lesson=unit?(unit.lessons||[]).find(l=>l.t===v.lesson):null;
   const lk=lessonKey(s.id,v.unit,v.lesson);
   const done=S.done.includes(lk);
-  const isArabic=s.id==="arabic"||/^arabic/.test(s.id);
   const mcqCount=lesson&&typeof lesson.m==="number"?lesson.m:indexCount(s.id,"mcq");
   const essayCount=lesson&&typeof lesson.e==="number"?lesson.e:indexCount(s.id,"essay");
-  const mcqSoon=isArabic||mcqCount===0,essaySoon=isArabic||essayCount===0;
+  const mcqSoon=mcqCount===0,essaySoon=essayCount===0;
   view.innerHTML='<button class="back-btn press" id="back">→ '+esc(s.name)+"</button>"
     +'<p class="faint small rise" style="margin:0">'+esc(v.unit)+"</p>"
     +'<h1 class="page rise">'+esc(v.lesson)+"</h1>"
@@ -2044,7 +2082,6 @@ async function viewLesson(view,v){
     +(essaySoon?'<button class="btn ghost press" disabled>✍️ امتحان مقالي — قريباً</button>'
                :'<button class="btn violet press" id="exam-essay">✍️ امتحان مقالي</button>')
     +"</div>"
-    +(isArabic?'<p class="small muted">امتحانات العربي لسه بتتجهز — قريباً إن شاء الله.</p>':"")
     +(S.profile.grade===3?'<div style="margin-top:11px"><button class="btn block press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div>':"")
     +'<div class="action-grid" style="margin-top:11px">'
     +'<button class="btn '+(done?"ghost":"green")+' press" id="toggle-done">'+(done?"↩️ رجّعه مش منجز":"✅ علّم كمنجز")+"</button>"
@@ -2194,7 +2231,7 @@ async function viewBacklog(view){
       '<button class="chip press '+(backlogFilter===s.id?"on":"")+'" data-blfilter="'+esc(s.id)+'">'+esc(s.name)+"</button>").join("")
     +"</div>"
     +(shown.length?shown.map(b=>'<div class="list-item"><button class="check press" data-bldone="'+b.id+'" aria-label="خلصته"></button>'
-      +'<div class="txt">'+esc(b.lesson)+'<div class="faint small">'+esc(b.subjectName)+" • "+prio[b.priority||"mid"]+"</div></div>"
+      +'<div class="txt">'+esc(b.lesson)+'<div class="faint small">'+esc(b.subjectName||schedSubjectName(curr,b.subjectId))+" • "+prio[b.priority||"mid"]+"</div></div>"
       +'<button class="mini" data-bledit="'+b.id+'" aria-label="عدّل">✏️</button>'
       +'<button class="mini" data-bldel="'+b.id+'" aria-label="امسح">🗑️</button></div>').join("")
       :'<div class="empty"><span class="big">🎉</span>مفيش متراكم هنا — نضيف!</div>')
@@ -2715,7 +2752,7 @@ async function renderExam(){
     +qs.map((q,i)=>{
       const sel=examState.answers[i];
       return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)+"</div>"
-      +qHTML(q.q)
+      +qHTML(q.q,q.figure)
       +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
       +'<div class="options">'+(q.options||[]).map((op,oi)=>{
           let cls="option press";
@@ -2832,7 +2869,7 @@ async function renderEssay(){
       return '<article class="qcard glass rise"><div class="row"><b>سؤال '+(i+1)+"</b>"+badgeHTML(q)
       +'<span class="badge">'+(essayType(q)==="problem"?"مسألة":"نظري")+'</span>'
       +'<span class="badge num">'+(q.marks||0)+" درجة</span></div>"
-      +qHTML(q.q)
+      +qHTML(q.q,q.figure)
       +(q.source?'<p class="src">المصدر: '+esc(q.source)+"</p>":"")
       +'<div class="field" style="margin-top:14px"><label>إجابتك</label>'
       +'<textarea class="input" data-essay-answer="'+i+'" placeholder="اكتب إجابتك هنا زي ما هتكتبها في الامتحان…" '+(done?"readonly":"")+">"
@@ -2980,6 +3017,327 @@ async function gradeEssay(q,answer){
   }catch(e){
     return{...fallback,method:"ai-fallback"};
   }
+}
+
+/* ================= English listening + paragraph training (v5.3) =================
+   Original training material, labelled «سؤال تدريبي — استماع» /
+   «تدريب كتابة — مش سؤال وزاري», never Ministry questions. Same
+   content/behaviour as the app (EnglishTraining.kt). Best scores in
+   the profile's scores (id listen-<set> / para-<topic>). */
+let listeningState=null,paragraphState=null;
+async function loadListening(){
+  if(cache.listening)return cache.listening;
+  cache.listening=await fetchJSON("data/listening-3.json");return cache.listening;
+}
+async function loadParagraphTopics(){
+  if(cache.paragraph)return cache.paragraph;
+  cache.paragraph=await fetchJSON("data/paragraph-3.json");return cache.paragraph;
+}
+function trainingHead(title,sub){
+  return '<button class="back-btn press" id="train-back">→ ارجع للإنجليزي</button>'
+    +'<h1 class="page">'+title+'</h1><p class="lede">'+esc(sub)+"</p>";
+}
+function bindTrainingBack(){
+  const b=$("#train-back");
+  if(b)b.onclick=()=>{listeningState=null;paragraphState=null;
+    go("lessons",{type:"subject",subjectId:"english"})};
+}
+function saveTrainingScore(id,title,score,total,kind,keepBest){
+  const existing=S.scores.find(x=>x.id===id);
+  if(keepBest&&existing&&existing.score>=score)return;
+  S.scores=S.scores.filter(x=>x.id!==id);
+  S.scores.push({id,title,score,total,date:todayKey(),kind});
+  save();
+}
+async function renderListening(){
+  const app=$("#app");
+  if(!listeningState){
+    listeningState={phase:"loading",sets:null,openId:null,answers:{},submitted:false,speed:1};
+    app.innerHTML=examShell(trainingHead("🎧 تدريب استماع","إنجليزي — تالتة ثانوي")+loadingHTML("بنجهّز تدريبات الاستماع…"));
+    bindShell();bindTrainingBack();
+    try{listeningState.sets=await loadListening();listeningState.phase="list"}
+    catch(e){listeningState.phase="error"}
+    if(route.view&&route.view.type==="listening")renderListening();
+    return;
+  }
+  const st=listeningState,head=trainingHead("🎧 تدريب استماع","إنجليزي — تالتة ثانوي");
+  if(st.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل تدريبات الاستماع.","listen-retry"));
+    bindShell();bindTrainingBack();
+    $("#listen-retry").onclick=()=>{listeningState=null;renderListening()};return}
+  const open=(st.sets||[]).find(s=>s.id===st.openId);
+  if(!open){
+    let lastUnit="",rows="";
+    for(const set of st.sets||[]){
+      if(set.unit!==lastUnit){lastUnit=set.unit;
+        rows+='<h3 style="margin:18px 0 8px">'+esc(set.unit)+"</h3>"}
+      const best=S.scores.find(x=>x.id==="listen-"+set.id);
+      rows+='<section class="card glass rise" style="margin-bottom:10px"><div class="ltr"><b>🎧 '+esc(set.title)+"</b></div>"
+        +'<p class="muted small">'+esc(set.source)+" • "+set.questions.length+" أسئلة"
+        +(best?" • أحسن نتيجة: "+best.score+" من "+best.total:"")+"</p>"
+        +'<button class="btn press" data-listen-open="'+esc(set.id)+'">ابدأ الاستماع 🎧</button></section>';
+    }
+    app.innerHTML=examShell(head
+      +'<p class="muted">اسمع التسجيل وجاوب على ٥ أسئلة — النص المسموع بيظهر بعد التسليم بس. كلها أسئلة تدريبية على نمط الامتحان.</p>'+rows);
+    bindShell();bindTrainingBack();
+    $$("[data-listen-open]").forEach(b=>b.onclick=()=>{
+      st.openId=b.dataset.listenOpen;st.answers={};st.submitted=false;st.speed=1;
+      renderListening();window.scrollTo(0,0)});
+    return;
+  }
+  const done=st.submitted;
+  const score=done?open.questions.filter((q,i)=>st.answers[i]===q.correct).length:0;
+  app.innerHTML=examShell(head
+    +'<button class="back-btn press" id="listen-list">→ كل تدريبات الاستماع</button>'
+    +'<section class="card glass rise"><div class="ltr"><h2 style="margin:0">🎧 '+esc(open.title)+"</h2></div>"
+    +'<p class="muted small">'+esc(open.unit)+" • "+esc(open.source)+"</p>"
+    +'<p>اسمع الأول وبعدين جاوب 🎧</p>'
+    +'<audio id="listen-audio" controls preload="metadata" style="width:100%" src="data/'+esc(open.audio)+'"></audio>'
+    +'<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">'
+    +'<button class="btn ghost press" id="listen-replay">🔁 إعادة الاستماع</button>'
+    +[0.75,1,1.25].map(s=>'<button class="chip press '+(st.speed===s?"on":"")+'" data-speed="'+s+'">'+s+"×</button>").join("")
+    +"</div></section>"
+    +(done?'<section class="card glass score-hero rise" style="margin-top:16px"><div class="big-score num">'
+        +score+" / "+open.questions.length+"</div>"
+        +'<div class="row" style="justify-content:center"><button class="btn press" id="listen-retry2">حاول تاني 🔁</button></div></section>':"")
+    +'<div class="exam-list" style="margin-top:16px">'
+    +open.questions.map((q,i)=>{
+      const sel=st.answers[i];
+      return '<article class="qcard glass rise"><b>سؤال '+(i+1)+'</b> <span class="badge training">'+esc(open.source)+"</span>"
+      +'<p class="qtext ltr">'+esc(q.q)+"</p>"
+      +'<div class="options">'+q.options.map((op,oi)=>{
+          let cls="option press";
+          if(done&&oi===q.correct)cls+=" correct";
+          else if(done&&oi===sel)cls+=" wrong";
+          else if(!done&&oi===sel)cls+=" sel";
+          return '<button class="'+cls+'" data-lanswer="'+i+":"+oi+'" '+(done?"disabled":"")+">"
+            +'<span class="letter">'+["أ","ب","ج","د"][oi]+'</span><span class="ltr">'+esc(op)+"</span></button>"}).join("")
+      +"</div>"
+      +(done&&q.explanation?'<div class="explain">💡 '+esc(q.explanation)+"</div>":"")
+      +"</article>"}).join("")
+    +"</div>"
+    +(done
+      ?'<section class="card glass rise" style="margin-top:16px"><h3>النص المسموع 📜</h3><div class="ltr">'
+        +open.transcript.split("\n").map(line=>{
+            const sp=line.split(":")[0];
+            return "<p>"+(sp&&sp.length<20?"<b>"+esc(sp)+":</b>"+esc(line.slice(sp.length+1)):esc(line))+"</p>"}).join("")
+        +"</div></section>"
+      :'<button class="btn block press" id="listen-submit" style="margin-top:20px;min-height:58px;font-size:18px">تسليم ✅</button>'));
+  bindShell();bindTrainingBack();
+  $("#listen-list").onclick=()=>{st.openId=null;renderListening();window.scrollTo(0,0)};
+  const audio=$("#listen-audio");
+  if(audio)audio.playbackRate=st.speed;
+  $("#listen-replay").onclick=()=>{if(audio){audio.currentTime=0;audio.playbackRate=st.speed;audio.play()}};
+  $$("[data-speed]").forEach(b=>b.onclick=()=>{st.speed=+b.dataset.speed;
+    if(audio)audio.playbackRate=st.speed;
+    $$("[data-speed]").forEach(x=>x.classList.toggle("on",+x.dataset.speed===st.speed))});
+  $$("[data-lanswer]").forEach(b=>b.onclick=()=>{
+    const[i,oi]=b.dataset.lanswer.split(":").map(Number);
+    st.answers[i]=oi;renderListening()});
+  const submit=$("#listen-submit");
+  if(submit)submit.onclick=()=>{
+    if(Object.keys(st.answers).length<open.questions.length){
+      toast("جاوب على كل الأسئلة الأول");return}
+    if(audio)audio.pause();
+    const sc=open.questions.filter((q,i)=>st.answers[i]===q.correct).length;
+    saveTrainingScore("listen-"+open.id,"🎧 استماع — "+open.title,sc,
+      open.questions.length,"listening",true);
+    st.submitted=true;renderListening();window.scrollTo(0,0)};
+  const retry=$("#listen-retry2");
+  if(retry)retry.onclick=()=>{st.answers={};st.submitted=false;renderListening();window.scrollTo(0,0)};
+}
+function paraWordCount(text){return text.trim()?text.trim().split(/\s+/).length:0}
+function paraStem(w){
+  w=String(w).toLowerCase().replace(/[.,!?;:"'()…]/g,"");
+  if(w.endsWith("iest")&&w.length>6)w=w.slice(0,-4)+"y";
+  else if(w.endsWith("ier")&&w.length>5)w=w.slice(0,-3)+"y";
+  else if(w.endsWith("ies")&&w.length>5)w=w.slice(0,-3)+"y";
+  else if(w.endsWith("ing")&&w.length-3>=3)w=w.slice(0,-3);
+  else if(w.endsWith("ed")&&w.length-2>=3)w=w.slice(0,-2);
+  else if(w.endsWith("es")&&w.length-2>=3)w=w.slice(0,-2);
+  else if(w.endsWith("s")&&w.length-1>=3)w=w.slice(0,-1);
+  return w;
+}
+function paraStemmed(text){
+  return String(text).toLowerCase().replace(/[.,!?;:"'()…]/g," ")
+    .split(/\s+/).filter(Boolean).map(paraStem);
+}
+function paraPhraseHits(student,phrase){
+  const needle=paraStemmed(phrase);
+  if(!needle.length||needle.length>student.length)return false;
+  for(let i=0;i+needle.length<=student.length;i++)
+    if(needle.every((w,j)=>student[i+j]===w))return true;
+  return false;
+}
+function paragraphKeywordGrade(topic,text){
+  if(!text.trim())return{marks:0,missed:topic.keywords||[],method:"keyword",
+    feedback:"ما كتبتش إجابة — اكتب حتى لو مش متأكد، المحاولة بتعلّم."};
+  const student=paraStemmed(text);
+  const keywords=topic.keywords||[];
+  const hits=keywords.filter(k=>paraPhraseHits(student,k));
+  const missed=keywords.filter(k=>!hits.includes(k));
+  const content=keywords.length?5*hits.length/keywords.length:2.5;
+  const used=[...new Set(topic.connectors||[])]
+    .filter(c=>paraPhraseHits(student,c)).length;
+  const organisation=2*Math.min(used,4)/4;
+  const words=paraWordCount(text);
+  let length=words>=90&&words<=150?2:(words>=70&&words<=89)||(words>=151&&words<=180)?1.5
+    :words>=50&&words<=69?1:words>=30&&words<=49?0.5:0;
+  const sentences=text.split(/[.!?]/).filter(s=>s.trim()).length;
+  if(sentences<4)length=Math.min(length,1);
+  const distinct=new Set(student).size;
+  const vocab=distinct>=40?1:distinct>=30?0.75:distinct>=20?0.5:distinct>=10?0.25:0;
+  const marks=round1(Math.max(0,Math.min(10,content+organisation+length+vocab)));
+  let feedback="استخدمت "+hits.length+" من "+keywords.length
+    +" كلمة مفتاحية، و"+used+" رابط جمل، وكتبت "+words+" كلمة.";
+  if(missed.length)feedback+=" جرّب تستخدم: "+missed.join(", ")+".";
+  return{marks,feedback,missed,method:"keyword"};
+}
+async function gradeParagraph(topic,text){
+  const fallback=paragraphKeywordGrade(topic,text);
+  if(!text.trim())return fallback;
+  if(!S.settings.gemini&&!S.settings.groq)return fallback;
+  const prompt="انت مصحح لغة إنجليزية لطالب ثانوية عامة مصري. صحح فقرة الطالب دي كتدريب كتابة من 10 درجات:\n"
+    +"- المحتوى والأفكار وارتباطها بالموضوع: 4 درجات\n"
+    +"- التنظيم وروابط الجمل (connectors) وتسلسل الأفكار: درجتين\n"
+    +"- المفردات وتنوعها: درجتين\n"
+    +"- القواعد والإملاء وعلامات الترقيم: درجتين\n"
+    +"الموضوع: "+topic.topic+"\nالوحدة: "+topic.unit+"\nالأفكار النموذجية:\n"
+    +(topic.modelIdeas||[]).map((s,i)=>(i+1)+". "+s).join("\n")
+    +"\nالكلمات المفتاحية المتوقعة: "+(topic.keywords||[]).join(", ")
+    +"\nفقرة نموذجية للمقارنة (مش لازم الطالب يكتب زيها): "+topic.modelParagraph
+    +"\nفقرة الطالب ("+paraWordCount(text)+" كلمة): "+text
+    +'\nرد بـ JSON بس من غير أي كلام تاني بالشكل ده: {"marks": رقم من 0 ل10, "feedback": "ملاحظة قصيرة بالعربي فيها نقطة قوة وحاجة يطوّرها", "missed": ["أفكار أو كلمات مهمة فاتت الطالب"]}';
+  try{
+    let text2=null;
+    if(S.settings.gemini){
+      const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
+        +encodeURIComponent(S.settings.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+      if(r.ok){const j=await r.json();
+        text2=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text||"").join("")}
+    }
+    if(!text2&&S.settings.groq){
+      const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.groq},
+        body:JSON.stringify({model:"llama-3.3-70b-versatile",messages:[{role:"user",content:prompt}],temperature:0.2})});
+      if(r.ok){const j=await r.json();text2=j.choices&&j.choices[0]&&j.choices[0].message.content}
+    }
+    if(!text2)throw new Error("no ai reply");
+    const m=text2.match(/\{[\s\S]*\}/);if(!m)throw new Error("bad json");
+    const parsed=JSON.parse(m[0]);
+    let marks=parseFloat(parsed.marks);if(isNaN(marks))throw new Error("bad marks");
+    marks=round1(Math.max(0,Math.min(10,marks)));
+    return{marks,feedback:String(parsed.feedback||""),
+      missed:Array.isArray(parsed.missed)?parsed.missed.map(String):fallback.missed,method:"ai"};
+  }catch(e){
+    return{...fallback,method:"ai-fallback"};
+  }
+}
+async function renderParagraph(){
+  const app=$("#app");
+  if(!paragraphState){
+    paragraphState={phase:"loading",topics:null,openId:null,text:"",grade:null,grading:false,warn:""};
+    app.innerHTML=examShell(trainingHead("✍️ تدريب كتابة البراجراف","إنجليزي — تالتة ثانوي")+loadingHTML("بنجهّز تدريبات الكتابة…"));
+    bindShell();bindTrainingBack();
+    try{paragraphState.topics=await loadParagraphTopics();paragraphState.phase="list"}
+    catch(e){paragraphState.phase="error"}
+    if(route.view&&route.view.type==="paragraph")renderParagraph();
+    return;
+  }
+  const st=paragraphState,head=trainingHead("✍️ تدريب كتابة البراجراف","إنجليزي — تالتة ثانوي");
+  if(st.phase==="error"){app.innerHTML=examShell(head+errorHTML("معرفناش نحمّل تدريبات الكتابة.","para-retry"));
+    bindShell();bindTrainingBack();
+    $("#para-retry").onclick=()=>{paragraphState=null;renderParagraph()};return}
+  const open=(st.topics||[]).find(x=>x.id===st.openId);
+  if(!open){
+    let lastUnit="",rows="";
+    for(const topic of st.topics||[]){
+      if(topic.unit!==lastUnit){lastUnit=topic.unit;
+        rows+='<h3 style="margin:18px 0 8px">'+esc(topic.unit)+"</h3>"}
+      const best=S.scores.find(x=>x.id==="para-"+topic.id);
+      rows+='<section class="card glass rise" style="margin-bottom:10px"><div class="ltr"><b>✍️ '+esc(topic.topic)+"</b></div>"
+        +'<p class="muted small">'+esc(topic.source)
+        +(best?" • نتيجتك: "+best.score+" من 10":"")+"</p>"
+        +'<button class="btn press" data-para-open="'+esc(topic.id)+'">ابدأ الكتابة ✍️</button></section>';
+    }
+    app.innerHTML=examShell(head
+      +'<p class="muted">اكتب فقرة حوالي 120 كلمة بخطوات موجّهة: خطّط، ابدأ بجمل جاهزة، وبعدين اكتب وصحّح. تدريب كتابة — مش سؤال وزاري.</p>'+rows);
+    bindShell();bindTrainingBack();
+    $$("[data-para-open]").forEach(b=>b.onclick=()=>{
+      st.openId=b.dataset.paraOpen;st.text="";st.grade=null;st.warn="";
+      renderParagraph();window.scrollTo(0,0)});
+    return;
+  }
+  const words=paraWordCount(st.text);
+  const counter=words+" كلمة"+(words>=100&&words<=140?" — تمام كده ✅"
+    :words<80?" — لسه قصيرة، كمّل":words<100?" — قربت، زوّد شوية":" — طويلة شوية، اختصر");
+  app.innerHTML=examShell(head
+    +'<button class="back-btn press" id="para-list">→ كل موضوعات الكتابة</button>'
+    +'<section class="card glass rise"><div class="ltr"><h2 style="margin:0">✍️ '+esc(open.topic)+"</h2></div>"
+    +'<p class="muted small">'+esc(open.unit)+" • "+esc(open.source)+"</p>"
+    +"<p><b>اكتب فقرة حوالي 120 كلمة (من 100 لـ140)</b></p></section>"
+    +'<section class="card glass rise" style="margin-top:14px"><h3>١) خطّط أفكارك 🗂️</h3>'
+    +(open.planPrompts||[]).map((pr,i)=>
+      '<label class="row" style="gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" data-plan="'+i+'">'
+      +'<span class="ltr">'+esc(pr)+"</span></label>"
+      +'<input class="input" data-plan-note="'+i+'" placeholder="اكتب أفكارك هنا بكلمات بسيطة">').join("")
+    +"</section>"
+    +'<section class="card glass rise" style="margin-top:14px"><h3>٢) ابدأ بجمل وروابط جاهزة 🧩</h3>'
+    +'<p class="muted small">دوس على أي بداية أو رابط وهيتضاف لفقرتك تحت.</p>'
+    +'<div class="chips">'+[...(open.sentenceStarters||[]),...(open.connectors||[])]
+      .map(ch=>'<button class="chip press ltr" data-chip="'+esc(ch)+'">'+esc(ch)+"</button>").join("")
+    +"</div></section>"
+    +'<section class="card glass rise" style="margin-top:14px"><h3>٣) اكتب فقرتك ✍️</h3>'
+    +'<textarea class="input ltr" id="para-text" rows="7" placeholder="Write your paragraph here…">'
+    +esc(st.text)+"</textarea>"
+    +'<p id="para-counter" style="font-weight:700">'+counter+"</p>"
+    +(st.warn?'<p style="color:#f87171">'+esc(st.warn)+"</p>":"")
+    +'<button class="btn block press" id="para-grade" '+(st.grading?"disabled":"")+">"
+    +(st.grading?"بيصحّح… ⏳":"صحّح لي ✅")+"</button></section>"
+    +(st.grade
+      ?'<section class="card glass rise" style="margin-top:14px"><h3>نتيجتك: '+st.grade.marks+" من 10 🏁</h3>"
+        +(st.grade.method!=="ai"
+          ?'<p class="muted small">تصحيح تقريبي بالكلمات المفتاحية — فعّل مفتاح Gemini أو Groq من الإعدادات لتصحيح أدق</p>':"")
+        +(st.grade.feedback?"<p>"+esc(st.grade.feedback)+"</p>":"")
+        +(st.grade.missed&&st.grade.missed.length
+          ?'<p class="muted">فاتك: '+esc(st.grade.missed.join(", "))+"</p>":"")
+        +"</section>"
+        +'<section class="card glass rise" style="margin-top:14px"><h3>الأفكار النموذجية 💡</h3><div class="ltr">'
+        +(open.modelIdeas||[]).map((idea,i)=>"<p>"+(i+1)+". "+esc(idea)+"</p>").join("")
+        +'</div><h3>فقرة نموذجية — قارنها بفقرتك 📄</h3><p class="ltr">'+esc(open.modelParagraph)+"</p></section>"
+        +'<div class="action-grid" style="margin-top:14px">'
+        +'<button class="btn ghost press" id="para-again">حاول تاني 🔁</button>'
+        +'<button class="btn press" id="para-next">موضوع تاني ➡️</button></div>'
+      :""));
+  bindShell();bindTrainingBack();
+  $("#para-list").onclick=()=>{st.openId=null;renderParagraph();window.scrollTo(0,0)};
+  const ta=$("#para-text");
+  ta.oninput=()=>{st.text=ta.value;
+    const w=paraWordCount(st.text);
+    $("#para-counter").textContent=w+" كلمة"+(w>=100&&w<=140?" — تمام كده ✅"
+      :w<80?" — لسه قصيرة، كمّل":w<100?" — قربت، زوّد شوية":" — طويلة شوية، اختصر")};
+  $$("[data-chip]").forEach(b=>b.onclick=()=>{
+    st.text=(st.text.trimEnd()+(st.text.trim()?" ":""))+b.dataset.chip+" ";
+    ta.value=st.text;ta.dispatchEvent(new Event("input"));ta.focus()});
+  $("#para-grade").onclick=async()=>{
+    if(!st.text.trim()){st.warn="اكتب فقرتك الأول وبعدين دوس تصحيح.";renderParagraph();return}
+    st.warn=paraWordCount(st.text)<80
+      ?"الفقرة قصيرة — حاول توصل لحوالي 120 كلمة. هنصحّح اللي كتبته برضو.":"";
+    st.grading=true;renderParagraph();
+    const grade=await gradeParagraph(open,st.text);
+    st.grade=grade;st.grading=false;
+    saveTrainingScore("para-"+open.id,"✍️ تدريب كتابة — "+open.topic,
+      grade.marks,10,"paragraph",false);
+    renderParagraph();window.scrollTo(0,0)};
+  const again=$("#para-again");
+  if(again)again.onclick=()=>{st.grade=null;renderParagraph()};
+  const next=$("#para-next");
+  if(next)next.onclick=()=>{
+    const doneIds=new Set(S.scores.map(x=>x.id));
+    const nxt=(st.topics||[]).find(x=>x.id!==open.id&&!doneIds.has("para-"+x.id))
+      ||(st.topics||[]).find(x=>x.id!==open.id);
+    if(nxt){st.openId=nxt.id;st.text="";st.grade=null;st.warn="";
+      renderParagraph();window.scrollTo(0,0)}};
 }
 
 /* ================= exam from mistakes =================

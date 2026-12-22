@@ -1308,7 +1308,7 @@ function shellHTML(inner){
     +'<div class="topbar"><div class="logo">📖</div><div><div class="brand">مذاكرتي</div><div class="brand-sub">'+esc(S.profile?profileLabel(S.profile):"")+'</div></div><div class="spacer"></div>'
     +'<button class="icon-btn press" id="theme-btn-m" title="الوضع الليلي / النهاري">'+(S.settings.theme==="light"?"🌙":"☀️")+"</button></div>"
     +inner
-    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
+    +'<footer class="site">بالتوفيق للجميع 💪<br>© الحقوق محفوظة للمطور زياد أبو الحسن<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
     +"</div></main>"
     +'<nav class="tabbar" aria-label="التنقل">'+bottom+"</nav></div>";
 }
@@ -1424,7 +1424,7 @@ function renderSignup(changing=false){
       ?"بياناتك بتتخزن على جهازك، وتقدر تربط حساب جوجل من الإعدادات عشان تزامنها بين أجهزتك."
       :"بياناتك بتتخزن على جهازك، وفي الخطوة الجاية تقدر تربط حساب جوجل اختيارياً عشان تزامنها بين أجهزتك.")+"</p>"
     +"</div>"
-    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
+    +'<footer class="site">بالتوفيق للجميع 💪<br>© الحقوق محفوظة للمطور زياد أبو الحسن<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
   $("#app").innerHTML=h;
   $("#su-name").oninput=e=>{d.name=e.target.value;
     const g=$("#su-go");if(g)g.disabled=!(d.name.trim()&&validWithoutName(d))};
@@ -1502,7 +1502,7 @@ function renderSignupSyncStep(){
     +'<button type="button" class="btn ghost block press" id="su-sync-skip">تخطي</button>'
     +'<p class="small faint" style="margin:0;line-height:1.9">اختياري تماماً — لو تخطيت هتدخل على طول وبياناتك هتفضل على الجهاز ده بس، وتقدر تسجّل بعدين في أي وقت من الإعدادات.</p>'
     +"</div>"
-    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
+    +'<footer class="site">بالتوفيق للجميع 💪<br>© الحقوق محفوظة للمطور زياد أبو الحسن<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer></div>';
   window.scrollTo({top:0});
   const status=$("#su-sync-status"),googleBtn=$("#su-sync-google"),skipBtn=$("#su-sync-skip");
   /* Skip is never disabled: it is the way in if sign-in is unavailable,
@@ -2695,7 +2695,7 @@ function examShell(inner){
     +'<div class="brand-row"><div class="logo">📖</div><div><div class="brand">مذاكرتي</div><div class="brand-sub">امتحان</div></div></div>'
     +TABS.map(([k,label,ic])=>'<button class="side-tab press" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")
     +'</aside><main class="main"><div class="main-inner">'+inner
-    +'<footer class="site">بالتوفيق للجميع 💪<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
+    +'<footer class="site">بالتوفيق للجميع 💪<br>© الحقوق محفوظة للمطور زياد أبو الحسن<br>الدعم الفني: <a href="https://wa.me/Ziadel7assan" target="_blank" rel="noopener">@Ziadel7assan</a></footer>'
     +'</div></main><nav class="tabbar" aria-label="التنقل">'
     +TABS.map(([k,label,ic])=>'<button class="tab" data-nav="'+k+'"><span class="ic">'+ic+"</span>"+label+"</button>").join("")
     +"</nav></div>";

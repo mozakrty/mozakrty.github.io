@@ -349,14 +349,44 @@ const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math
 function norm(s){return String(s??"").replace(/[ً-ٰٟ]/g,"").replace(/ـ/g,"")
   .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
   .replace(/\s+/g," ").trim().toLowerCase()}
-const SUP={"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹",".":"·","x":"ˣ","n":"ⁿ"};
+const SUP={"-":"⁻","+":"⁺","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹",".":"·","x":"ˣ","n":"ⁿ"};
+const SUB={"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉"};
+/* Formula bidi fix (same logic as Android DisplayFormat): plain
+   stored formulas (Z2+, [Ar]3d10 4s1, Fe2(SO4)3) get super/
+   subscripts, then every Latin formula run is wrapped in
+   <bdi dir="ltr"> so brackets/signs never flip inside Arabic. */
 function fmt(s){
-  let t=esc(s);
-  t=t.replace(/\^\{?(-?[\d.xn]+)\}?/g,(m,e)=>[...e].map(c=>SUP[c]||c).join(""));
+  let t=String(s??"");
+  t=t.replace(/\^\{?([+-]?[\d.xn]+)\}?/g,(m,e)=>[...e].map(c=>SUP[c]||c).join(""));
+  t=t.replace(/(?<![A-Za-z0-9])([1-7])([spdf])(\d{1,2})(?![0-9])/g,
+    (m,a,b,c)=>a+b+[...c].map(d=>SUP[d]).join(""));
+  t=t.replace(/(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*)([+-])(?![A-Za-z0-9])/g,(m,base,sign)=>{
+    const single=base.match(/^([A-Z][a-z]?|[a-z])(\d+)$/);
+    if(single)return single[1]+[...single[2]].map(d=>SUP[d]).join("")+SUP[sign];
+    return base.replace(/\d/g,d=>SUB[d])+SUP[sign];
+  });
+  t=t.replace(/(?<![a-z])([A-Z][a-z]?)(\d+)(?![0-9])|(?<![A-Za-z0-9])([a-z])(\d+)(?![0-9])/g,
+    (m,a,c,b,d)=>(a||b)+[...(c||d)].map(x=>SUB[x]).join(""));
+  t=t.replace(/([)\]])(\d+)(?![0-9spdf])/g,
+    (m,a,c)=>a+[...c].map(d=>SUB[d]).join(""));
   t=t.replace(/(\d(?:\.\d+)?)\s+(A|V|W|Hz|kHz|MHz|J|kJ|N|m|cm|mm|km|kg|g|s|ms|min|h|C|F|H|T|Pa|kPa|eV|mol|L|mL|Ω|ohm|°C|%)\b/g,"$1$2");
-  t=t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻])\s+([A-Za-zΩ°%])/g,"$1$2");
+  t=t.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺])\s+([A-Za-zΩ°%])/g,"$1$2");
   t=t.replace(/(\d)\s*×\s*10/g,"$1×10");
-  return t;
+  const TOKEN="[A-Za-z0-9⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ₀₁₂₃₄₅₆₇₈₉₊₋ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓΩαβγδεζηθικλμνξπρστυφχψωΔℓ⇌√×÷−°·≈→≤≥%.,/()=+<>:\\[\\]-]+";
+  const RUN=new RegExp(TOKEN+"(?: "+TOKEN+")*","g");
+  let out="",last=0;
+  for(const m of t.matchAll(RUN)){
+    out+=esc(t.slice(last,m.index));
+    let run=m[0];
+    if(/[A-Za-z\u0370-\u03FF⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉₊₋]/.test(run)){
+      let core=run.replace(/[.,:;]+$/,"");
+      while(core.endsWith(")")&&(core.split(")").length>core.split("(").length))core=core.slice(0,-1);
+      while(core.endsWith("]")&&(core.split("]").length>core.split("[").length))core=core.slice(0,-1);
+      out+=core?'<bdi dir="ltr">'+esc(core)+"</bdi>"+esc(run.slice(core.length)):esc(run);
+    }else out+=esc(run);
+    last=m.index+run.length;
+  }
+  return out+esc(t.slice(last));
 }
 /* Structured question rendering (v4.9), same parser as Android
    QuestionStructure: matching columns / data tables / matrices /

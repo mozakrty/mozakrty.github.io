@@ -1279,6 +1279,10 @@ async function loadTextbook(){
   if(cache.textbook)return cache.textbook;
   cache.textbook=await fetchJSON("data/textbook-3.json");return cache.textbook;
 }
+async function loadTraining(){
+  if(cache.training)return cache.training;
+  cache.training=await fetchJSON("data/training-3.json");return cache.training;
+}
 function lessonKey(subjectId,unitName,lessonTitle){return S.profile.key+"|"+subjectId+"|"+norm(unitName)+"|"+norm(lessonTitle)}
 function matchBankLesson(bank,lessonTitle,unitName){
   if(!bank||!Array.isArray(bank.lessons))return null;
@@ -2161,7 +2165,7 @@ async function viewLesson(view,v){
     +(essaySoon?'<button class="btn ghost press" disabled>✍️ امتحان مقالي — قريباً</button>'
                :'<button class="btn violet press" id="exam-essay">✍️ امتحان مقالي</button>')
     +"</div>"
-    +(S.profile.grade===3?'<div style="margin-top:11px"><button class="btn block press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div>':"")
+    +(S.profile.grade===3?'<div style="margin-top:11px"><button class="btn block press" id="textbook-btn">📚 أسئلة كتاب المدرسة</button></div><div id="textbook-zone"></div><div id="training-wrap" style="display:none;margin-top:11px"><button class="btn block press" id="training-btn">✏️ أسئلة تدريبية</button></div><div id="training-zone"></div>':"")
     +'<div class="action-grid" style="margin-top:11px">'
     +'<button class="btn '+(done?"ghost":"green")+' press" id="toggle-done">'+(done?"↩️ رجّعه مش منجز":"✅ علّم كمنجز")+"</button>"
     +'<button class="btn ghost press" id="add-backlog">📌 ضيف للمتراكم</button></div></section>'
@@ -2204,6 +2208,28 @@ async function viewLesson(view,v){
         const show=a.style.display==="none";a.style.display=show?"":"none";
         b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"});
     }catch(e){zone.innerHTML='<div class="empty">معرفناش نحمّل أسئلة كتاب المدرسة.</div>'}};
+  if(S.profile.grade===3){(async()=>{try{const tr=await loadTraining();
+    const lessons=(tr.subjects[s.id]||{}).lessons||{};
+    const key=Object.keys(lessons).find(k=>norm(k)===norm(v.lesson));
+    const qs=key?lessons[key]:[];
+    if(!qs.length)return;
+    const wrap=$("#training-wrap"),btn=$("#training-btn");
+    if(!wrap||!btn)return;
+    btn.textContent="✏️ أسئلة تدريبية — "+qs.length+" سؤال";
+    wrap.style.display="";
+    btn.onclick=()=>{const zone=$("#training-zone");
+      if(zone.innerHTML){zone.innerHTML="";return}
+      zone.innerHTML='<h3>✏️ أسئلة تدريبية — '+qs.length+' سؤال</h3>'+qs.map((q,i)=>
+        '<section class="card glass" style="margin:10px 0"><p class="muted small">'+(i+1)+'. '+esc(q.typeLabel||"")+'</p>'
+        +'<p style="white-space:pre-line">'+esc(q.q)+'</p>'
+        +((q.options||[]).map((o,oi)=>'<p>'+("أبجدهو"[oi]||oi)+' ) '+esc(o)+'</p>').join(""))
+        +'<p class="muted small">'+esc(q.source)+'</p>'
+        +'<button class="btn ghost press" data-tr-show="'+i+'">👁️ إظهار الإجابة النموذجية</button>'
+        +'<div id="tr-ans-'+i+'" style="display:none;margin-top:10px;white-space:pre-line">'+esc(q.answer||"الإجابة النموذجية بتجهز")+'</div></section>').join("");
+      $$("[data-tr-show]").forEach(b=>b.onclick=()=>{const a=$("#tr-ans-"+b.dataset.trShow);
+        const show=a.style.display==="none";a.style.display=show?"":"none";
+        b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"})};
+  }catch(e){}})()}
   renderRecordings(lk);
   renderPhotos(lk);
 }

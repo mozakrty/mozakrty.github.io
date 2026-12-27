@@ -398,6 +398,8 @@ function qTableHTML(rows){
 }
 function qHTML(raw,figure){
   const text=String(raw||"").trim();
+  const figHTML=figure?'<div class="qfig-img"><img alt="شكل السؤال" src="data/figures/'
+    +esc(figure)+'"></div>':"";
   let m=text.match(/\[\[(.+?)\]\]/);
   if(m){
     const rows=m[1].split(/\]\s*[،,]\s*\[/).map(r=>r.split(/[،,]/).map(x=>x.trim()));
@@ -405,7 +407,7 @@ function qHTML(raw,figure){
       return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
         +qTableHTML(rows)
         +(text.slice(m.index+m[0].length).trim()
-          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"")+figHTML;
   }
   m=text.match(/\|([^|]+؛[^|]+)\|/);
   if(m){
@@ -414,7 +416,7 @@ function qHTML(raw,figure){
       return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
         +qTableHTML(rows)
         +(text.slice(m.index+m[0].length).trim()
-          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"")+figHTML;
   }
   m=text.match(/([سصع])\s*=\s*([0-9٠-٩.,،\-\s]+?)\s*[—–-]\s*([سصع])\s*=\s*([0-9٠-٩.,،\-\s]+)/);
   if(m){
@@ -423,7 +425,7 @@ function qHTML(raw,figure){
       return '<p class="qtext">'+fmt(text.slice(0,m.index).trim())+'</p>'
         +qTableHTML([[m[1],...a],[m[3],...b]])
         +(text.slice(m.index+m[0].length).trim()
-          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"");
+          ?'<p class="qtext">'+fmt(text.slice(m.index+m[0].length).trim())+'</p>':"")+figHTML;
   }
   let heads;
   if(text.includes("العمود")){
@@ -446,7 +448,7 @@ function qHTML(raw,figure){
         +'<div class="qcols">'+cols.map(([letter,items])=>
           '<div class="qcol"><b>العمود ('+letter+')</b>'
           +items.map((it,i)=>'<div>'+(i+1)+'. '+fmt(it)+'</div>').join("")
-          +'</div>').join("")+'</div>';
+          +'</div>').join("")+'</div>'+figHTML;
   }
   const labelled=[...text.matchAll(/\(([A-Dأبجد])\)\s*/g)];
   const labLetters=labelled.map(x=>x[1]);
@@ -459,7 +461,7 @@ function qHTML(raw,figure){
         ?'<p class="qtext">'+fmt(text.slice(0,labelled[0].index).trim())+'</p>':"")
       +'<div class="qcols">'+cols.map(([letter,items])=>
         '<div class="qcol"><b>(' +letter+')</b>'
-        +items.map(it=>'<div>'+fmt(it)+'</div>').join("")+'</div>').join("")+'</div>';
+        +items.map(it=>'<div>'+fmt(it)+'</div>').join("")+'</div>').join("")+'</div>'+figHTML;
   }
   if(/الجدول\s+(التالي|المقابل|الآتي)/.test(text)){
     const after=text.slice(text.indexOf(":")+1);
@@ -467,13 +469,12 @@ function qHTML(raw,figure){
       .map(x=>[x[1],x[2].trim()]).filter(r=>r[1]);
     if(rows.length>=2)
       return '<p class="qtext">'+fmt(text.slice(0,text.indexOf(":")).trim())+':</p>'
-        +qTableHTML(rows);
+        +qTableHTML(rows)+figHTML;
   }
   let html='<p class="qtext">'+fmt(text)+'</p>';
   /* v5.3: recovered original figure replaces the draw-on-paper
      notice; questions without one keep the notice. */
-  if(figure)html+='<div class="qfig-img"><img alt="شكل السؤال" src="data/figures/'
-    +esc(figure)+'"></div>';
+  if(figHTML)html+=figHTML;
   else if(/الشكل\s+(المقابل|التالي|الآتي|البياني|المعطى)|بالشكل|في الشكل|يمثل الشكل|يبين الشكل|الرسم البياني(?! المناسب)|المنحنى البياني|الدائرة الموضحة|الموضح بالشكل|المبين بالشكل|opposite figure/.test(text))
     html+='<div class="qfig">'+(/بياني|منحنى|العلاقة بين/.test(text)?"📈 ":"")
       +'📐 الشكل موصوف في نص السؤال فوق — ارسمه على ورقة وانت بتحل</div>';
@@ -550,6 +551,10 @@ const SYNC_META_KEY="mozakrty-web-sync-v1";
 const DEFAULTS={profile:null,tasks:[],backlog:[],words:[],laws:[],mistakes:[],scores:[],seen:{},done:[],schedule:[],
   sessions:[],seeded:false,energyDone:[],settings:{theme:"dark",gemini:"",groq:"",examDate:"",moasserSeeded:false}};
 let suppressSync=false;
+let syncGeneration=0; /* bumped on reset/sign-out/delete-cloud: any sync or
+   media write started before the bump must not resurrect cleared data */
+let resetGeneration=0; /* bumped only on reset: async grading started
+   before it must not write its result into the cleared datasets */
 /* Dataset identity, separate from profile.key (the curriculum/bank key):
    g{grade}-{system}-{track}-{spec}-{section}, empty parts stay empty.
    e.g. g3-general---science, g2-baccalaureate-medicine-physics-,
@@ -642,6 +647,27 @@ function touchSyncMeta(key,ts){
   saveSyncMeta({updatedAt:now,profileUpdatedAt:map});
   return now;
 }
+function saveState(state,key){
+  if(!state)return;
+  if(state===S&&(!key||key===activeDataKey)){save();return}
+  localRevision++;
+  if(key)profileStates[key]=state;else pendingState=state;
+  try{persistLocalState()}catch(e){toast("مساحة التخزين مليانة — امسح حاجات قديمة")}
+  if(!suppressSync){touchSyncMeta(key);scheduleSyncUpload()}
+}
+/* Pin the profile (state object + dataset key + device keys) at the start
+   of async work, so its result lands in the starting profile even if the
+   student switches profile/tab while waiting. */
+function captureProfile(){
+  return {state:S,key:activeDataKey,resetGen:resetGeneration,
+    keys:{gemini:S.settings.gemini||"",groq:S.settings.groq||""}};
+}
+/* If sync replaced the dataset object for the same profile while async
+   work was waiting, write into the current object for that key. */
+function resolveCaptured(cap){
+  if(cap.key&&profileStates[cap.key])return {...cap,state:profileStates[cap.key]};
+  return cap;
+}
 function save(){
   cleanAllChemStates();
   localRevision++;
@@ -660,7 +686,7 @@ function resetTransientState(resetRoute){
   CURR=null;signupDraft=null;
   if(resetRoute!==false)route={tab:"today",view:null};
   energy.plan=null;lawIdx=0;lawFlipped=false;
-  examState=null;essayState=null;mistakeExamState=null;
+  examState=null;essayState=null;mistakeExamState=null;paragraphState=null;
 }
 function installActiveState(key,state){
   cleanChemState(state);
@@ -701,19 +727,33 @@ function switchToProfile(p){
 }
 /* Reset-all clears every profile dataset, not just the active one. */
 function resetAllProfileData(){
+  /* Invalidate everything already in flight first: a late sync snapshot,
+     a queued upload, a focus timer pinned to the old profile, or a voice
+     recording still stopping must not bring cleared data back. */
+  syncGeneration++;resetGeneration++;
+  syncMergeQueued=false;
+  clearTimeout(syncUploadTimer);
+  try{stopTimer()}catch(e){}
+  if(typeof timer!=="undefined"){timer.left=timer.total;timer.profileKey=null;timer.profileState=null}
+  recording=false;
+  if(mediaRecorder&&mediaRecorder.state&&mediaRecorder.state!=="inactive"){
+    try{mediaRecorder.stop()}catch(e){}
+  }
   profileStates={};activeDataKey=null;pendingState=null;
   S=structuredClone(DEFAULTS);localRevision++;
-  clearTimeout(syncUploadTimer);
   try{localStorage.removeItem(PROFILES_KEY);localStorage.removeItem(LS_KEY)}catch(e){}
   resetTransientState();applyTheme();
   const meta=loadSyncMeta();
-  saveSyncMeta({profileUpdatedAt:{},updatedAt:0,
+  saveSyncMeta({profileUpdatedAt:{},updatedAt:0,cloudCorrupt:false,
     uid:syncState.user?syncState.user.uid:(meta.uid||null),
-    paused:syncState.user?true:!!meta.paused});
+    paused:true});
+  syncState.paused=true;syncState.ready=false;syncState.reconciledUid=null;
   if(syncState.user){
-    syncState.paused=true;
     setSyncStatus("paused","المزامنة واقفة بعد مسح البيانات — دوس «مزامنة دلوقتي» من الإعدادات لو عايز ترجع بيانات الحساب.");
   }
+  /* Photos + voice recordings live in IndexedDB, outside S: clear both
+     stores too, and let the caller wait for it before claiming success. */
+  return (async()=>{try{await idb.clearAll();return true}catch(e){return false}})();
 }
 
 /* ================= account sync (Google sign-in + Firestore) =================
@@ -766,24 +806,43 @@ function syncWrapperJSON(w){return JSON.stringify(syncWrapperForUpload(w))}
    Legacy bare snapshot -> one profile keyed by its profile's dataKey, stamped
    with the cloud doc's updatedAt. Keys are canonicalized from each snapshot's
    profile fields so a mis-keyed entry still lands in its own dataset. */
+/* Returns null only when there is genuinely no cloud doc. A doc that
+   exists but cannot be read as a valid wrapper returns {corrupt:true}:
+   sync must stop and warn, never treat the account as empty and upload
+   over it. Any single unreadable profile entry poisons the whole doc,
+   so a partial read can never silently drop that profile. */
 function parseCloudSyncWrapper(cloudDoc){
-  if(!cloudDoc||!cloudDoc.snapshot||typeof cloudDoc.snapshot!=="object")return null;
+  if(!cloudDoc)return null;
+  if(cloudDoc.corrupt)return {corrupt:true};
+  if(!cloudDoc.snapshot||typeof cloudDoc.snapshot!=="object"||Array.isArray(cloudDoc.snapshot))
+    return {corrupt:true};
   const raw=cloudDoc.snapshot,docTs=cloudDoc.updatedAt||0,profiles={};
+  if(raw.schema!=null&&raw.schema!==1&&raw.schema!==2)return {corrupt:true};
+  let corrupt=false;
   const add=(key,snap,ts)=>{
-    if(!snap||typeof snap!=="object"||!snap.profile)return;
-    const canonical=syncSnapshot(snap);
-    const k=dataKeyForProfile(canonical.profile)||key;if(!k)return;
+    if(!snap||typeof snap!=="object"||Array.isArray(snap)||!snap.profile
+       ||typeof snap.profile!=="object"){corrupt=true;return}
+    let canonical;
+    try{canonical=syncSnapshot(snap)}catch(e){corrupt=true;return}
+    const k=dataKeyForProfile(canonical.profile);
+    if(!k){corrupt=true;return}
     const entry={snapshot:canonical,updatedAt:ts||docTs||0};
     if(!profiles[k]||entry.updatedAt>=profiles[k].updatedAt)profiles[k]=entry;
   };
-  if(raw.profiles&&typeof raw.profiles==="object"&&!Array.isArray(raw.profiles)){
-    for(const [key,entry] of Object.entries(raw.profiles))
-      if(entry&&typeof entry==="object")add(key,entry.snapshot||entry,entry.updatedAt||docTs);
+  if("profiles" in raw){
+    if(!raw.profiles||typeof raw.profiles!=="object"||Array.isArray(raw.profiles)
+       ||!Object.keys(raw.profiles).length)return {corrupt:true};
+    for(const [key,entry] of Object.entries(raw.profiles)){
+      if(!entry||typeof entry!=="object"||Array.isArray(entry)){corrupt=true;continue}
+      add(key,entry.snapshot||entry,entry.updatedAt||docTs);
+    }
+    if(corrupt||!Object.keys(profiles).length)return {corrupt:true};
     const sorted=sortedSyncProfiles(profiles);
     return {schema:2,activeKey:sorted[raw.activeKey]?raw.activeKey:(Object.keys(sorted)[0]||null),
       profiles:sorted,updatedAt:docTs};
   }
   add(null,raw,docTs);
+  if(corrupt||!Object.keys(profiles).length)return {corrupt:true};
   const sorted=sortedSyncProfiles(profiles);
   return {schema:2,activeKey:Object.keys(sorted)[0]||null,profiles:sorted,updatedAt:docTs};
 }
@@ -891,7 +950,7 @@ function applyMergedSyncWrapper(wrapper,uid){
     maxTs=Math.max(maxTs,entry.updatedAt||0);
   }
   saveSyncMeta({uid:uid||(syncState.user?syncState.user.uid:null),
-    profileUpdatedAt,updatedAt:maxTs,paused:false});
+    profileUpdatedAt,updatedAt:maxTs,paused:false,cloudCorrupt:false});
   applyTheme();
   return {activeChanged};
 }
@@ -901,7 +960,11 @@ function syncErrorMessage(e){
   if(code.includes("popup-closed")||code.includes("cancelled-popup"))return "اتقفلت نافذة تسجيل الدخول قبل ما تكمّل — جرّب تاني وقت ما تحب.";
   if(code.includes("network")||code.includes("unavailable"))return "مفيش نت أو الخدمة مش واصلة دلوقتي — بياناتك على الجهاز زي ما هي، والمزامنة هتكمّل لما النت يرجع.";
   if(code.includes("permission-denied"))return "الحساب مش مسموح له يوصل لبياناته في السحابة دلوقتي — كلّم الدعم الفني.";
-  if(code.includes("invalid-argument")||code.includes("resource-exhausted"))return "حجم البيانات أكبر من اللي السحابة بتقبله — امسح حاجات قديمة وحاول تاني.";
+  if(code.includes("resource-exhausted")||code.includes("too-many-requests")||code.includes("429"))
+    return "الخدمة مشغولة أو وصلت لحدها المؤقت دلوقتي — تسجيل دخولك وبياناتك زي ما هما، والمزامنة هتكمّل لما تحاول تاني كمان شوية.";
+  if(code.includes("internal")||code.includes("500")||code.includes("deadline"))
+    return "خطأ مؤقت في الخادم — تسجيل دخولك وبياناتك زي ما هما، جرّب المزامنة تاني كمان شوية.";
+  if(code.includes("invalid-argument"))return "حجم البيانات أكبر من اللي السحابة بتقبله — امسح حاجات قديمة وحاول تاني.";
   return "حصلت مشكلة في المزامنة — بياناتك على الجهاز زي ما هي، جرّب تاني كمان شوية.";
 }
 function syncStatusText(){
@@ -956,8 +1019,15 @@ async function signInSync(){
   try{await syncBackend.signIn()} /* onAuthStateChanged takes it from here */
   catch(e){setSyncStatus("error",syncErrorMessage(e))}
 }
+let authExplicitSignOut=false,authTransientErrorAt=0;
+function isTransientAuthError(e){
+  const code=String((e&&e.code)||(e&&e.message)||"");
+  return /500|429|internal|network|unavailable|too-many-requests|resource-exhausted|deadline/i.test(code);
+}
 async function signOutSync(){
   if(!syncBackend)return;
+  authExplicitSignOut=true;
+  syncGeneration++;syncMergeQueued=false;
   clearTimeout(syncUploadTimer);
   try{await syncBackend.signOut()}catch(e){}
   toast("خرجت من الحساب — بياناتك على الجهاز زي ما هي 👋");
@@ -983,6 +1053,8 @@ async function syncMergeNow(source){
 async function doSyncMerge(source){
   const user=syncState.user;
   if(!user||!syncBackend||syncState.paused)return false;
+  const gen=syncGeneration;
+  const stale=()=>gen!==syncGeneration||!syncState.user||syncState.user.uid!==user.uid;
   const meta0=loadSyncMeta();
   const previouslySynced=meta0.uid===user.uid&&!!meta0.lastSyncedAt;
   setSyncStatus(source==="reconcile"?"loading":"syncing",
@@ -991,10 +1063,17 @@ async function doSyncMerge(source){
   for(let attempt=0;attempt<3;attempt++){
     let cloudDoc;
     try{cloudDoc=await syncBackend.fetchCloud(user.uid)}
-    catch(e){setSyncStatus("error",syncErrorMessage(e));return false}
-    if(!syncState.user||syncState.user.uid!==user.uid)return false;
+    catch(e){if(!stale())setSyncStatus("error",syncErrorMessage(e));return false}
+    if(stale())return false;
     const revisionAtFetch=localRevision;
     const cloudWrapper=parseCloudSyncWrapper(cloudDoc);
+    if(cloudWrapper&&cloudWrapper.corrupt){
+      /* Cloud data exists but is unreadable: stop, warn, write nothing. */
+      syncState.paused=true;syncState.ready=true;syncState.reconciledUid=user.uid;
+      saveSyncMeta({uid:user.uid,paused:true,cloudCorrupt:true});
+      setSyncStatus("error","⚠️ بيانات حسابك في السحابة موجودة بس مش قادرين نقراها، فوقفنا المزامنة ومكتبناش فوقها حاجة — بيانات الجهاز ده زي ما هي. كلّم الدعم الفني قبل ما تدوس «مزامنة دلوقتي».");
+      return false;
+    }
     let localWrapper=buildLocalSyncWrapper();
     /* A meaningful profile-less legacy state has no dataset key yet. If the
        account already holds profiles and this is a first sign-in, it is a
@@ -1021,7 +1100,7 @@ async function doSyncMerge(source){
       const cloudSummary=cloudWrapper.activeKey&&cloudWrapper.profiles[cloudWrapper.activeKey]
         ?cloudWrapper.profiles[cloudWrapper.activeKey].snapshot:null;
       choice=await showSyncChoiceModal(cloudSummary,localSummary,cloudWrapper,localWrapper);
-      if(!syncState.user||syncState.user.uid!==user.uid)return false;
+      if(stale())return false;
       if(choice==="later"){
         syncState.paused=true;syncState.ready=true;syncState.reconciledUid=user.uid;
         saveSyncMeta({uid:user.uid,paused:true});
@@ -1038,7 +1117,9 @@ async function doSyncMerge(source){
       setSyncStatus("synced","لسه مفيش بيانات على الحساب — أول ما تبدأ مذاكرة هتتزامن لوحدها.");
       return true;
     }
+    if(stale())return false;
     if(pendingState&&(!pendingMeaningful||choice==="cloud"||pendingAdoptKey))pendingState=null;
+    const revisionAtApply=localRevision;
     const applied=applyMergedSyncWrapper(wrapper,user.uid);
     syncState.ready=true;syncState.reconciledUid=user.uid;
     const needsUpload=!cloudWrapper||syncWrapperJSON(wrapper)!==syncWrapperJSON(cloudWrapper);
@@ -1047,12 +1128,17 @@ async function doSyncMerge(source){
       docTs=Date.now();
       try{await syncBackend.upload(user.uid,syncWrapperForUpload(wrapper),docTs)}
       catch(e){
+        if(stale())return false;
         setSyncStatus("error",syncErrorMessage(e));
         if(applied.activeChanged)render();
         return false;
       }
-      if(!syncState.user||syncState.user.uid!==user.uid)return false;
+      if(stale())return false;
     }
+    /* Edits made while this merge/upload was in flight (manual sync
+       included) are not in the uploaded wrapper: re-merge fresh instead
+       of declaring success over them. */
+    if(localRevision!==revisionAtApply)continue;
     /* Preserve stamps of any edit made while the upload was in flight; its
        debounced save already scheduled the follow-up merge. */
     const metaNow=loadSyncMeta();
@@ -1061,7 +1147,7 @@ async function doSyncMerge(source){
       profileUpdatedAt[k]=Math.max(profileUpdatedAt[k]||0,e.updatedAt||0);
     saveSyncMeta({uid:user.uid,profileUpdatedAt,
       updatedAt:Math.max(docTs,0,...Object.values(profileUpdatedAt)),
-      lastSyncedAt:Date.now(),paused:false});
+      lastSyncedAt:Date.now(),paused:false,cloudCorrupt:false});
     syncState.lastSyncedAt=Date.now();
     setSyncStatus("synced",applied.activeChanged?"جبنا أحدث بيانات من حسابك ✅":"");
     if(applied.activeChanged){toast("اتزامنت بيانات حسابك ☁️");render()}
@@ -1112,7 +1198,10 @@ async function reconcileSync(){
   const meta=loadSyncMeta();
   if(meta.paused&&meta.uid===user.uid){
     syncState.paused=true;syncState.ready=true;syncState.reconciledUid=user.uid;
-    setSyncStatus("paused","المزامنة واقفة باختيارك — دوس «مزامنة دلوقتي» لو عايز ترجعها.");
+    if(meta.cloudCorrupt)
+      setSyncStatus("error","⚠️ بيانات حسابك في السحابة موجودة بس مش قادرين نقراها، فوقفنا المزامنة ومكتبناش فوقها حاجة — بيانات الجهاز ده زي ما هي. كلّم الدعم الفني قبل ما تدوس «مزامنة دلوقتي».");
+    else
+      setSyncStatus("paused","المزامنة واقفة باختيارك — دوس «مزامنة دلوقتي» لو عايز ترجعها.");
     return;
   }
   await syncMergeNow("reconcile");
@@ -1133,6 +1222,7 @@ async function deleteCloudData(){
   const user=syncState.user;
   if(!user||!syncBackend)return;
   if(!confirm("هنمسح بياناتك من السحابة بس — بيانات الجهاز ده هتفضل زي ما هي، والمزامنة هتقف لحد ما تدوس «مزامنة دلوقتي». متأكد؟"))return;
+  syncGeneration++;syncMergeQueued=false;
   clearTimeout(syncUploadTimer);
   setSyncStatus("syncing","بنمسح بياناتك من السحابة…");
   try{
@@ -1144,10 +1234,20 @@ async function deleteCloudData(){
 }
 function onSyncAuthChanged(user){
   if(!user){
+    /* A transient server error (500/429) while refreshing the Google
+       session must not wipe the sign-in: only an explicit sign-out, or a
+       null auth state with no recent transient error, clears it. */
+    if(syncState.user&&!authExplicitSignOut
+       &&Date.now()-authTransientErrorAt<120000){
+      setSyncStatus("error","خطأ مؤقت في الخادم وانت بتتجدد جلستك — تسجيل دخولك زي ما هو، والمزامنة هتكمّل لما الخدمة ترجع.");
+      return;
+    }
+    authExplicitSignOut=false;
     syncState.user=null;syncState.ready=false;syncState.paused=false;syncState.reconciledUid=null;
     setSyncStatus("signed-out");
     return;
   }
+  authExplicitSignOut=false;
   if(syncState.user&&syncState.user.uid===user.uid&&syncState.reconciledUid===user.uid){
     if(signupSyncActive)enterFromSignupSync();
     return;
@@ -1165,7 +1265,15 @@ function onSyncAuthChanged(user){
 window.__mozSync={
   registerBackend(b){syncBackend=b;refreshSyncCard();refreshSignupSyncStep()},
   onAuthChanged:onSyncAuthChanged,
-  onAuthError(e){if(!syncState.user)setSyncStatus("error",syncErrorMessage(e))}
+  onAuthError(e){
+    if(isTransientAuthError(e)){
+      authTransientErrorAt=Date.now();
+      /* Keep any existing sign-in exactly as it is. */
+      setSyncStatus("error",syncErrorMessage(e));
+      return;
+    }
+    if(!syncState.user)setSyncStatus("error",syncErrorMessage(e));
+  }
 };
 
 
@@ -1344,7 +1452,11 @@ const idb={
     rq.onerror=()=>rej(rq.error)})},
   async del(store,id){const db=await idb.open();return new Promise((res,rej)=>{
     const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(id);
-    tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})},
+  async clearAll(){const db=await idb.open();return new Promise((res,rej)=>{
+    const tx=db.transaction(["rec","photo"],"readwrite");
+    tx.objectStore("rec").clear();tx.objectStore("photo").clear();
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}
 };
 
 /* ================= navigation shell ================= */
@@ -1701,10 +1813,12 @@ async function viewToday(view){
     /* toggle in the correct array + keep the synced copy in sync */
     const id=b.dataset.task,arr=b.dataset.arr==="backlog"?S.backlog:S.tasks;
     const x=arr.find(t=>t.id===id);if(!x)return;
-    x.done=!x.done;
-    if(x.done){x.doneDay=epochDayOfKey(t);x.date=t}else{x.doneDay=0}
-    for(const other of [S.tasks,S.backlog])for(const y of other)
-      if(y.id===id&&y!==x){y.done=x.done;y.doneDay=x.doneDay;if(x.done)y.date=t}
+    const backlogItem=S.backlog.find(b=>b.id===id);
+    if(backlogItem)setBacklogDone(backlogItem,!backlogItem.done);
+    else{
+      x.done=!x.done;
+      if(x.done){x.doneDay=epochDayOfKey(t);x.date=t}else{x.doneDay=0}
+    }
     save();render()});
   $$("[data-deltask]").forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(t=>t.id!==b.dataset.deltask);save();render()});
   $("#task-form").onsubmit=e=>{e.preventDefault();const v=$("#task-input").value.trim();if(!v)return;
@@ -1723,16 +1837,28 @@ async function viewToday(view){
     const title=$("#law-title").value.trim(),text=$("#law-text").value.trim();
     if(!title||!text){toast("اكتب اسم القانون والقانون نفسه");return}
     S.laws.push({id:uid(),title,text});lawIdx=S.laws.length-1;lawFlipped=false;save();render()};
-  $$("[data-timer]").forEach(b=>b.onclick=()=>{stopTimer();timer.total=timer.left=+b.dataset.timer*60;render()});
+  $$("[data-timer]").forEach(b=>b.onclick=()=>{stopTimer();timer.profileState=null;timer.profileKey=null;timer.total=timer.left=+b.dataset.timer*60;render()});
   $("#timer-toggle").onclick=()=>timer.running?pauseTimer():startTimer();
-  $("#timer-reset").onclick=()=>{stopTimer();timer.left=timer.total;render()};
+  $("#timer-reset").onclick=()=>{stopTimer();timer.profileState=null;timer.profileKey=null;timer.left=timer.total;render()};
+}
+function lessonFinishedToday(subjectId,unit,lesson){
+  const t=todayKey(),todayE=epochDayOfKey(t);
+  if(S.done.includes(lessonKey(subjectId,unit||"",lesson)))return true;
+  if(S.backlog.some(b=>b.done&&(b.doneDay===todayE||b.date===t)
+     &&b.subjectId===subjectId&&norm(b.lesson)===norm(lesson)))return true;
+  if(S.tasks.some(x=>x.done&&(x.doneDay===todayE||x.date===t)
+     &&norm(x.text||"").includes(norm(lesson))))return true;
+  if(S.scores.some(sc=>sc.date===t&&norm(sc.title||"").includes(norm(lesson))))return true;
+  return false;
 }
 function nextUpLesson(curr){
-  const open=S.backlog.find(b=>!b.done);
+  const open=S.backlog.find(b=>!b.done
+    &&!lessonFinishedToday(b.subjectId,b.unit||"",b.lesson));
   if(open)return{lesson:open.lesson,subjectId:open.subjectId,subjectName:open.subjectName,unit:open.unit||""};
   if(!curr)return null;
   for(const s of curr.subjects)for(const u of s.units||[])for(const l of u.lessons||[]){
-    if(!S.done.includes(lessonKey(s.id,u.name,l.t)))
+    if(!S.done.includes(lessonKey(s.id,u.name,l.t))
+       &&!lessonFinishedToday(s.id,u.name,l.t))
       return{lesson:l.t,subjectId:s.id,subjectName:s.name,unit:u.name};
   }
   return null;
@@ -1892,6 +2018,27 @@ function composeSession(curr){
 /* Checked-off session items persist in S.energyDone as
    "<epochDay>|<itemKey>" — same field/format as Android, so a check
    syncs between app and site. Task items toggle the real task too. */
+/* Completing a backlog lesson (from المتراكم, مهام النهاردة, or على قد
+   طاقتي) always stamps the finish day, mirrors the synced task copy,
+   and creates the 1/3/7-day reviews once; undoing removes the still-
+   pending reviews it created. */
+function setBacklogDone(item,done){
+  if(!item)return;
+  const t=todayKey();
+  item.done=!!done;
+  item.doneDay=done?epochDayOfKey(t):0;
+  if(done)item.date=t;
+  for(const other of [S.tasks,S.backlog])for(const y of other)
+    if(y.id===item.id&&y!==item){y.done=item.done;y.doneDay=item.doneDay;if(done)y.date=t}
+  if(done){
+    if(!S.tasks.some(x=>x.backlogId===item.id&&x.kind==="review"))
+      [1,3,7].forEach(n=>S.tasks.push({id:uid(),backlogId:item.id,
+        text:"راجع: "+item.lesson+" ("+(item.subjectName||"")+")",
+        done:false,date:addDays(t,n),kind:"review"}));
+  }else{
+    S.tasks=S.tasks.filter(x=>!(x.backlogId===item.id&&x.kind==="review"&&!x.done));
+  }
+}
 function energyDoneEntry(it){return epochDayOfKey(todayKey())+"|"+(it.key||it.text)}
 function energyItemDone(it){
   if((S.energyDone||[]).includes(energyDoneEntry(it)))return true;
@@ -1903,8 +2050,13 @@ function toggleEnergyItem(it){
   const entry=energyDoneEntry(it),nowDone=!energyItemDone(it),todayE=epochDayOfKey(todayKey());
   S.energyDone=(S.energyDone||[]).filter(e=>(parseInt(e,10)||0)>=todayE-30&&e!==entry);
   if(nowDone)S.energyDone.push(entry);
-  if(it.kind==="task"){const t=S.tasks.find(x=>"task:"+x.id===it.key);if(t)t.done=nowDone}
-  if(it.kind==="backlog"){const b=S.backlog.find(x=>"backlog:"+x.id===it.key);if(b)b.done=nowDone}
+  if(it.kind==="task"){const t=S.tasks.find(x=>"task:"+x.id===it.key);
+    const b=t&&S.backlog.find(x=>x.id===t.id);
+    if(b)setBacklogDone(b,nowDone);
+    else if(t){t.done=nowDone;t.doneDay=nowDone?epochDayOfKey(todayKey()):0;
+      if(nowDone)t.date=todayKey()}}
+  if(it.kind==="backlog"){const b=S.backlog.find(x=>"backlog:"+x.id===it.key);
+    if(b)setBacklogDone(b,nowDone)}
   save();
 }
 function energyPlanHTML(){
@@ -1924,16 +2076,27 @@ function bindEnergyPlan(){
   const d=$("#energy-done");
   if(d)d.onclick=()=>{logSession(energy.plan.items.reduce((a,it)=>a+it.mins,0));energy.plan=null;toast("عاش يا بطل! اتسجلت جلستك في تقدمك 🎉");render()};
 }
-function logSession(minutes){S.sessions.push({date:todayKey(),minutes});save()}
+function logSession(minutes,state,key){
+  const st=state||S;
+  st.sessions.push({date:todayKey(),minutes});
+  saveState(st,key||(st===S?activeDataKey:null));
+}
 function timerText(){const m=Math.floor(timer.left/60),s=timer.left%60;
   return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")}
 function startTimer(){
   if(timer.left<=0)timer.left=timer.total;
+  /* Pin the starting profile: the finished session is logged there even
+     if the student switches profile/tab while it runs. */
+  if(!timer.profileState){timer.profileState=S;timer.profileKey=activeDataKey}
+  const pinnedState=timer.profileState,pinnedKey=timer.profileKey;
   timer.running=true;
   timer.int=setInterval(()=>{
     timer.left--;
     const f=$("#timer-face");if(f)f.textContent=timerText();
-    if(timer.left<=0){stopTimer();logSession(Math.round(timer.total/60));
+    if(timer.left<=0){stopTimer();
+      timer.profileState=null;timer.profileKey=null;
+      const targetState=(pinnedKey&&profileStates[pinnedKey])||pinnedState;
+      logSession(Math.round(timer.total/60),targetState,pinnedKey);
       toast("خلص وقت التركيز! خد بريك 🎉");if(route.tab==="today"&&!route.view)render()}
   },1000);
   render();
@@ -2044,10 +2207,13 @@ function bindSchedule(curr){
   const f=$("#sched-form");if(f)f.onsubmit=e=>{e.preventDefault();
     const startMin=timeToMin($("#sched-start").value);
     if(startMin==null){toast("اختار وقت بداية الدرس");return}
+    const endMin=timeToMin($("#sched-end").value);
+    if(endMin!=null&&endMin<=startMin){
+      toast("وقت النهاية لازم يكون بعد وقت البداية ⏰");return}
     const everyWeeks=$("#sched-repeat")&&$("#sched-repeat").value==="2"?2:1;
     const anchor=everyWeeks===2?(($("#sched-anchor")||{}).value||nextDowKey(+$("#sched-day").value)):"";
     const item={id:schedEditId||uid(),subjectId:$("#sched-subject").value,day:+$("#sched-day").value,
-      startMin,endMin:timeToMin($("#sched-end").value),note:$("#sched-note").value.trim(),
+      startMin,endMin,note:$("#sched-note").value.trim(),
       everyWeeks,anchor};
     if(schedEditId)S.schedule=S.schedule.map(x=>x.id===schedEditId?item:x);else S.schedule.push(item);
     schedFormOpen=false;schedEditId=null;save();toast("اتحفظ موعد الدرس ✅");render()};
@@ -2062,11 +2228,16 @@ function todayLessonsCardHTML(curr){
 
 /* ================= lessons ================= */
 let lessonSearch="";
+function progressPct(done,total){
+  if(!total)return 0;
+  if(done>=total)return 100;
+  return Math.floor(done/total*100); /* never a rounded-up 100% early */
+}
 function subjectProgress(s){
   let total=0,done=0;
   for(const u of s.units||[])for(const l of u.lessons||[]){total++;
     if(S.done.includes(lessonKey(s.id,u.name,l.t)))done++}
-  return{total,done,pct:total?Math.round(done/total*100):0};
+  return{total,done,pct:progressPct(done,total)};
 }
 async function viewLessons(view){
   const curr=await ensureCurriculum();await loadIndex();
@@ -2146,6 +2317,7 @@ let mediaRecorder=null,recChunks=[],recording=false;
 async function viewLesson(view,v){
   const s=subjectById(v.subjectId);
   if(!s){go("lessons");return}
+  if(v.lesson==="__chapter__"){go("lessons",{type:"subject",subjectId:s.id});return}
   const unit=(s.units||[]).find(u=>u.name===v.unit)||(s.units||[])[0];
   const lesson=unit?(unit.lessons||[]).find(l=>l.t===v.lesson):null;
   const lk=lessonKey(s.id,v.unit,v.lesson);
@@ -2185,7 +2357,8 @@ async function viewLesson(view,v){
     if(done)S.done=S.done.filter(x=>x!==lk);else{S.done.push(lk);toast("عاش! اتعلّم كمنجز ✅")}
     save();render()};
   $("#add-backlog").onclick=()=>{
-    if(S.backlog.some(b=>!b.done&&b.subjectId===s.id&&norm(b.lesson)===norm(v.lesson))){
+    if(!v.lesson||v.lesson==="__chapter__")return;
+    if(S.backlog.some(b=>!b.done&&b.subjectId===s.id&&norm(b.unit||"")===norm(v.unit||"")&&norm(b.lesson)===norm(v.lesson))){
       toast("الدرس ده أصلاً في المتراكم 📌");return}
     S.backlog.push({id:uid(),subjectId:s.id,subjectName:s.name,lesson:v.lesson,unit:v.unit,priority:"mid",done:false,created:todayKey()});
     save();toast("اتضاف للمتراكم 📌")};
@@ -2255,31 +2428,14 @@ async function renderRecordings(lk){
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
       recChunks=[];mediaRecorder=new MediaRecorder(stream);
       mediaRecorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data)};
+      const recGen=syncGeneration;
       mediaRecorder.onstop=async()=>{
         recording=false;stream.getTracks().forEach(t=>t.stop());
+        if(recGen!==syncGeneration)return; /* data was reset mid-recording */
         const blob=new Blob(recChunks,{type:mediaRecorder.mimeType||"audio/webm"});
         try{await idb.put("rec",{id:uid(),lessonKey:lk,blob,date:Date.now()});toast("اتحفظ التسجيل 🎙️")}
         catch(e){toast("معرفناش نحفظ التسجيل على الجهاز")}
-        const tbBtn=$("#textbook-btn");
-  if(tbBtn)tbBtn.onclick=async()=>{
-    const zone=$("#textbook-zone");zone.innerHTML=loadingHTML("بنجهّز أسئلة كتاب المدرسة…");
-    try{const book=await loadTextbook();
-      const lessons=(book.subjects[s.id]||{}).lessons||{};
-      const key=Object.keys(lessons).find(k=>norm(k)===norm(v.lesson));
-      const qs=key?lessons[key]:[];
-      if(!qs.length){zone.innerHTML='<div class="empty">📚 لسه مفيش أسئلة كتاب مدرسة للدرس ده</div>';return}
-      zone.innerHTML='<h3>📚 أسئلة كتاب المدرسة — '+qs.length+' سؤال</h3>'+qs.map((q,i)=>
-        '<section class="card glass" style="margin:10px 0"><p class="muted small">'+(i+1)+'. '+esc(q.typeLabel||"")+'</p>'
-        +'<p>'+esc(q.q)+'</p>'
-        +((q.options||[]).map((o,oi)=>'<p>'+("أبجدهو"[oi]||oi)+' ) '+esc(o)+'</p>').join(""))
-        +'<p class="muted small">'+esc(q.source)+'</p>'
-        +'<button class="btn ghost press" data-tb-show="'+i+'">👁️ إظهار الإجابة النموذجية</button>'
-        +'<div id="tb-ans-'+i+'" style="display:none;margin-top:10px">'+esc(q.answer||"الإجابة النموذجية بتجهز")+'</div></section>').join("");
-      $$("[data-tb-show]").forEach(b=>b.onclick=()=>{const a=$("#tb-ans-"+b.dataset.tbShow);
-        const show=a.style.display==="none";a.style.display=show?"":"none";
-        b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"});
-    }catch(e){zone.innerHTML='<div class="empty">معرفناش نحمّل أسئلة كتاب المدرسة.</div>'}};
-  renderRecordings(lk);
+        if(recGen===syncGeneration)renderRecordings(lk);
       };
       mediaRecorder.start();recording=true;renderRecordings(lk);
     }catch(e){toast("محتاجين إذن الميكروفون عشان نسجل 🎙️")}
@@ -2298,7 +2454,9 @@ async function renderPhotos(lk){
         +'<button class="del" data-delphoto="'+p.id+'" aria-label="امسح الصورة">✕</button></figure>').join("")+"</div>"
       :'<p class="faint small">لسه مفيش صور للدرس ده.</p>');
   $("#photo-input").onchange=async e=>{
+    const photoGen=syncGeneration;
     for(const f of e.target.files){
+      if(photoGen!==syncGeneration)return;
       try{await idb.put("photo",{id:uid(),lessonKey:lk,blob:f,name:f.name,date:Date.now()})}
       catch(err){toast("معرفناش نحفظ صورة — مساحة الجهاز؟")}
     }
@@ -2312,6 +2470,8 @@ let backlogFilter="all",backlogEditId=null;
 async function viewBacklog(view){
   const curr=await ensureCurriculum();
   const open=S.backlog.filter(b=>!b.done);
+  const doneToday=S.backlog.filter(b=>b.done
+    &&(b.doneDay===epochDayOfKey(todayKey())||b.date===todayKey()));
   const shown=backlogFilter==="all"?open:open.filter(b=>b.subjectId===backlogFilter);
   const editing=backlogEditId?S.backlog.find(b=>b.id===backlogEditId):null;
   const prio={high:'<span class="badge" style="background:rgba(248,113,113,.16);border-color:rgba(248,113,113,.5);color:#fca5a5">🔥 مهم</span>',
@@ -2340,10 +2500,16 @@ async function viewBacklog(view){
       +'<button class="mini" data-bledit="'+b.id+'" aria-label="عدّل">✏️</button>'
       +'<button class="mini" data-bldel="'+b.id+'" aria-label="امسح">🗑️</button></div>').join("")
       :'<div class="empty"><span class="big">🎉</span>مفيش متراكم هنا — نضيف!</div>')
+    +(doneToday.length?'<h3 style="margin-top:20px">✅ منجز النهارده ('+doneToday.length+')</h3>'
+      +doneToday.map(b=>'<div class="list-item"><span class="check done">✓</span>'
+        +'<div class="txt done">'+esc(cleanChemTitle(b.lesson))
+        +'<div class="faint small">'+esc(b.subjectName||schedSubjectName(curr,b.subjectId))+'</div></div>'
+        +'<button class="btn ghost sm press" data-blundo="'+b.id+'">↩️ تراجع</button></div>').join("")
+      :"")
     +"</section></div>";
   $("#backlog-form").onsubmit=e=>{e.preventDefault();
     const sid=$("#bl-subject").value,lesson=$("#bl-lesson").value.trim(),priority=$("#bl-priority").value;
-    if(!lesson){toast("اكتب اسم الدرس");return}
+    if(!lesson||lesson==="__chapter__"){toast("اكتب اسم الدرس");return}
     const subj=subjectById(sid);
     if(editing){Object.assign(editing,{subjectId:sid,subjectName:subj?subj.name:sid,lesson,priority});backlogEditId=null;toast("اتعدّل ✏️")}
     else{S.backlog.push({id:uid(),subjectId:sid,subjectName:subj?subj.name:sid,lesson,unit:"",priority,done:false,created:todayKey()});toast("اتضاف للمتراكم 📌")}
@@ -2352,16 +2518,18 @@ async function viewBacklog(view){
   $$("[data-blfilter]").forEach(b=>b.onclick=()=>{backlogFilter=b.dataset.blfilter;render()});
   $$("[data-bldone]").forEach(b=>b.onclick=()=>{
     const item=S.backlog.find(x=>x.id===b.dataset.bldone);if(!item)return;
-    item.done=true;const t=todayKey();
-    [1,3,7].forEach(n=>S.tasks.push({id:uid(),text:"راجع: "+item.lesson+" ("+item.subjectName+")",
-      done:false,date:addDays(t,n),kind:"review"}));
-    save();toast("عاش! عملنالك مراجعات بعد يوم و٣ و٧ أيام 🔁");render()});
+    setBacklogDone(item,true);
+    save();toast("عاش! اتسجل في «منجز النهارده» وعملنالك مراجعات بعد يوم و٣ و٧ أيام 🔁");render()});
+  $$("[data-blundo]").forEach(b=>b.onclick=()=>{
+    const item=S.backlog.find(x=>x.id===b.dataset.blundo);if(!item)return;
+    setBacklogDone(item,false);
+    save();toast("رجّعناه للمتراكم ↩️");render()});
   $$("[data-bledit]").forEach(b=>b.onclick=()=>{backlogEditId=b.dataset.bledit;render()});
   $$("[data-bldel]").forEach(b=>b.onclick=()=>{S.backlog=S.backlog.filter(x=>x.id!==b.dataset.bldel);save();render()});
 }
 
 /* ================= words ================= */
-let wordIdx=0,wordFlipped=false,wordFilter="all";
+let wordIdx=0,wordFlipped=false,wordFilter="all",wordShowAll=false;
 function viewWords(view){
   const todayE=epochDayOfKey(todayKey());
   const byDue=(a,b)=>(a.dueDay??0)-(b.dueDay??0);
@@ -2397,8 +2565,12 @@ function viewWords(view){
     +'<input class="input" id="word-m" placeholder="معناها بالعربي">'
     +'<button class="btn press" type="submit">ضيف الكلمة</button></form>'
     +(S.words.length?'<h3 style="margin-top:20px">كلماتك ('+S.words.length+")</h3>"
-      +(S.words.length>80?'<p class="muted small">بنعرض أول ٨٠ كلمة هنا عشان الصفحة ما تتقلش — الباقي بيجيلك في مهمة كل يوم.</p>':"")
-      +S.words.slice(0,80).map(w=>'<div class="list-item"><div class="txt"><span dir="ltr"><b>'+esc(w.w)+"</b></span> — "+esc(w.m)
+      +(S.words.length>80?'<p class="muted small">'+(wordShowAll
+          ?"بنعرض كل كلماتك ("+S.words.length+") — تقدر تمسح أي كلمة."
+          :"بنعرض أول ٨٠ كلمة هنا عشان الصفحة ما تتقلش — دوس «اعرض الكل» لو عايز تمسح كلمة بعد أول ٨٠.")
+        +'</p><button class="chip press" id="words-show-all">'
+        +(wordShowAll?"اعرض أول ٨٠ بس":"اعرض الكل ("+S.words.length+")")+"</button>":"")
+      +(wordShowAll?S.words:S.words.slice(0,80)).map(w=>'<div class="list-item"><div class="txt"><span dir="ltr"><b>'+esc(w.w)+"</b></span> — "+esc(w.m)
         +(w.known?' <span class="badge" style="color:#4ade80;border-color:rgba(34,197,94,.5)">عارفها</span>':"")+"</div>"
         +'<button class="mini" data-delword="'+w.id+'" aria-label="امسح">🗑️</button></div>').join(""):"")
     +"</section></div>";
@@ -2418,15 +2590,18 @@ function viewWords(view){
     const w=$("#word-w").value.trim(),m=$("#word-m").value.trim();
     if(!w||!m){toast("اكتب الكلمة ومعناها");return}
     S.words.push({id:uid(),w,m,known:false});save();toast("اتضافت 🔤");render()};
+  const wsa=$("#words-show-all");
+  if(wsa)wsa.onclick=()=>{wordShowAll=!wordShowAll;render()};
   $$("[data-delword]").forEach(b=>b.onclick=()=>{S.words=S.words.filter(w=>w.id!==b.dataset.delword);save();render()});
 }
 
 /* ================= progress ================= */
+let scoresShowAll=false;
 async function viewProgress(view){
   const curr=await ensureCurriculum();
   let total=0,done=0;
   const perSubject=curr.subjects.map(s=>{const p=subjectProgress(s);total+=p.total;done+=p.done;return{s,p}});
-  const pct=total?Math.round(done/total*100):0;
+  const pct=progressPct(done,total);
   const days=[...Array(7)].map((_,i)=>addDays(todayKey(),i-6));
   const mins=days.map(d=>S.sessions.filter(x=>x.date===d).reduce((a,x)=>a+(x.minutes||0),0));
   const maxMin=Math.max(10,...mins);
@@ -2452,7 +2627,14 @@ async function viewProgress(view){
       +'<span class="day">'+esc(dayName(d))+"</span></div>").join("")+"</div>"
     +'<p class="small faint" style="text-align:center">دقايق المذاكرة من جلسات «على قد طاقتي» ومؤقت التركيز.</p>'
     +'<h2 style="margin-top:20px">🏆 درجاتي</h2>'
-    +(S.scores.length?[...S.scores].reverse().slice(0,15).map(sc=>
+    +(S.scores.length?(S.scores.length>15
+        ?'<p class="muted small">'+(scoresShowAll
+            ?"بنعرض كل درجاتك ("+S.scores.length+")."
+            :"بنعرض أحدث ١٥ درجة من "+S.scores.length+" — درجاتك القديمة محفوظة، دوس «اعرض الكل» عشان تشوفها.")
+          +'</p><button class="chip press" id="scores-show-all">'
+          +(scoresShowAll?"اعرض أحدث ١٥ بس":"اعرض الكل ("+S.scores.length+")")+"</button>"
+        :"")
+      +(scoresShowAll?[...S.scores].reverse():[...S.scores].reverse().slice(0,15)).map(sc=>
       '<div class="list-item"><div class="txt">'+esc(sc.title)+'<div class="faint small">'+esc(sc.date)+"</div></div>"
       +'<span class="badge num" style="font-size:15px">'+sc.score+" / "+sc.total+"</span></div>").join("")
       :'<div class="empty">لسه مفيش درجات — حل أول امتحان من «الدروس».</div>')
@@ -2464,13 +2646,15 @@ async function viewProgress(view){
          :mcqMistakes?" اختيارات":" مراجعة")+')</button>'
        +(excludedMistakes?'<p class="small faint" style="line-height:1.9">وفيه '+excludedMistakes+' خطأ من غير إجابة أو اختيارات متسجلة، فمش هيدخل الامتحان.</p>':"")
        +[...S.mistakes].reverse().map(m=>'<div class="list-item"><div class="txt">'
-         +qHTML(m.q)
+         +qHTML(m.q,m.figure)
          +'<div class="faint small">'+esc(m.subjectName||"")+(m.lesson?" • "+esc(m.lesson):"")
          +(m.correctText?" • الصح: "+esc(m.correctText):"")+"</div>"
          +(m.explanation?'<div class="muted small" style="line-height:1.85">'+fmt(m.explanation)+"</div>":"")
          +'</div><button class="mini" data-delmistake="'+m.id+'" aria-label="امسح">🗑️</button></div>').join("")
       :'<div class="empty"><span class="big">🌟</span>مفيش أخطاء متسجلة — أي سؤال تغلط فيه هييجي هنا عشان تراجعه.</div>')
     +"</section></div>";
+  const ssa=$("#scores-show-all");
+  if(ssa)ssa.onclick=()=>{scoresShowAll=!scoresShowAll;render()};
   const me=$("#mistake-exam");if(me)me.onclick=()=>go("progress",{type:"mistakeExam"});
   $$("[data-delmistake]").forEach(b=>b.onclick=()=>{S.mistakes=S.mistakes.filter(m=>m.id!==b.dataset.delmistake);save();render()});
 }
@@ -2540,8 +2724,12 @@ function viewSettings(view){
     }};
   bindKeyTest("gemini","#key-gemini-test","#key-gemini","#key-gemini-msg");
   bindKeyTest("groq","#key-groq-test","#key-groq","#key-groq-msg");
-  $("#keys-save").onclick=()=>{S.settings.gemini=$("#key-gemini").value.trim();
-    S.settings.groq=$("#key-groq").value.trim();save();toast("اتحفظت المفاتيح على جهازك 🔑")};
+  $("#keys-save").onclick=()=>{
+    const gemini=$("#key-gemini").value.trim(),groq=$("#key-groq").value.trim();
+    const had=!!(S.settings.gemini||S.settings.groq);
+    if(!gemini&&!groq&&!had){toast("الحقول فاضية — حط مفتاح الأول عشان يتحفظ 🔑");return}
+    S.settings.gemini=gemini;S.settings.groq=groq;save();
+    toast(gemini||groq?"اتحفظت المفاتيح على جهازك 🔑":"اتمسحت المفاتيح من جهازك 🔑")};
   $("#backup-export").onclick=()=>{$("#backup-text").value=exportBackup();toast("النسخة جاهزة — انسخها واحفظها 💾")};
   $("#backup-download").onclick=()=>{
     const blob=new Blob([exportBackup()],{type:"application/json"});
@@ -2553,11 +2741,13 @@ function viewSettings(view){
     if(!confirm("الاستيراد هيستبدل بيانات البروفايل اللي في النسخة. لو النسخة لسنة/شعبة مختلفة هتتخزن لوحدها وهننقلك ليها من غير ما نمسح بروفايلك الحالي. متأكد؟"))return;
     try{importBackup(txt);toast("اتستوردت النسخة بنجاح ✅");CURR=null;go("today")}
     catch(e){toast("النص ده مش نسخة احتياطية سليمة ❌")}};
-  $("#reset-data").onclick=()=>{
+  $("#reset-data").onclick=async()=>{
     if(!confirm("متأكد؟ كل بياناتك هتتمسح ومش هترجع."))return;
     if(!confirm("آخر تأكيد: نمسح كل حاجة ونبدأ من الصفر؟"))return;
-    resetAllProfileData(); /* every profile dataset, not just the active one */
-    toast("اتمسح كل حاجة — بداية جديدة 🌱");render()};
+    const mediaCleared=await resetAllProfileData();
+    toast(mediaCleared?"اتمسح كل حاجة — بداية جديدة 🌱"
+      :"اتمسحت البيانات، بس معرفناش نمسح الصور والتسجيلات من الجهاز — جرّب تاني");
+    render()};
 }
 function exportBackup(){
   const copy=structuredClone(S);copy.settings={theme:S.settings.theme,gemini:"",groq:"",examDate:S.settings.examDate||"",moasserSeeded:!!S.settings.moasserSeeded};
@@ -2593,21 +2783,35 @@ function importBackup(txt){
 }
 
 /* ================= exams: shared ================= */
-function seenKey(subjectId,lesson,kind){return S.profile.key+"|"+subjectId+"|"+norm(lesson)+"|"+kind}
-function orderPool(questions,subjectId,lesson,kind,count){
-  const seen=new Set(S.seen[seenKey(subjectId,lesson,kind)]||[]);
+/* Seen/renewal key includes subject AND unit AND lesson, and training
+   questions get their own key: training never pollutes the main lesson
+   exam counter, and duplicate lesson titles in different units never
+   share state. Chapter keys keep their historical format. */
+function seenKey(subjectId,lesson,kind,opts){
+  opts=opts||{};
+  const profileKey=(opts.state&&opts.state.profile&&opts.state.profile.key)
+    ||(S.profile&&S.profile.key)||"";
+  if(String(lesson).startsWith("__chapter__"))
+    return profileKey+"|"+subjectId+"|"+norm(lesson)+"|"+kind;
+  return profileKey+"|"+subjectId+"|"+norm(opts.unit||"")+"|"+norm(lesson)
+    +"|"+kind+(opts.training?"|training":"");
+}
+function orderPool(questions,subjectId,lesson,kind,count,opts){
+  const seen=new Set(S.seen[seenKey(subjectId,lesson,kind,opts)]||[]);
   const rank=q=>qCategory(q)==="ministry"?0:qCategory(q)==="archive"?1:2;
   const unseen=questions.filter(q=>!seen.has(String(q.id)));
   const seenQs=questions.filter(q=>seen.has(String(q.id)));
   const sortGroup=arr=>[0,1,2].flatMap(r=>shuffle(arr.filter(q=>rank(q)===r)));
   return [...sortGroup(unseen),...sortGroup(seenQs)].slice(0,count);
 }
-function markSeen(subjectId,lesson,kind,questions){
-  const k=seenKey(subjectId,lesson,kind);
-  const set=new Set(S.seen[k]||[]);
+function markSeen(subjectId,lesson,kind,questions,opts){
+  opts=opts||{};
+  const state=opts.state||S;
+  if(!state.seen||typeof state.seen!=="object")state.seen={};
+  const k=seenKey(subjectId,lesson,kind,opts);
+  const set=new Set(state.seen[k]||[]);
   questions.forEach(q=>set.add(String(q.id)));
-  /* pool exhausted: reset so the next exam renews from scratch */
-  S.seen[k]=[...set];
+  state.seen[k]=[...set];
 }
 /* Chapter comprehensive exam (v5.2): 42 MCQ + 42 essay, Ministry-
    approved ONLY, balanced across lessons, unseen first, no similar
@@ -2647,14 +2851,20 @@ async function loadChapterPools(subjectId,unit){
 }
 function balancedCandidates(parts,seenIds){
   const seen=new Set((seenIds||[]).map(String));
-  const queues=parts.map(part=>{
-    const unseen=shuffle(part.filter(q=>!seen.has(String(q.id))));
-    const seenQs=shuffle(part.filter(q=>seen.has(String(q.id))));
-    return [...unseen,...seenQs]});
-  const out=[];let progressed=true;
-  while(progressed){progressed=false;
-    for(const q of queues)if(q.length){out.push(q.shift());progressed=true}}
-  return out.filter((q,i,a)=>a.findIndex(x=>String(x.id)===String(q.id))===i);
+  /* Unseen-first across the WHOLE chapter: every unseen question
+     (balanced lesson by lesson) comes before any seen one. */
+  const roundRobin=queues=>{
+    const out=[];let progressed=true;
+    while(progressed){progressed=false;
+      for(const q of queues)if(q.length){out.push(q.shift());progressed=true}}
+    return out;
+  };
+  const unseen=roundRobin(parts.map(part=>
+    shuffle(part.filter(q=>!seen.has(String(q.id))))));
+  const seenQs=roundRobin(parts.map(part=>
+    shuffle(part.filter(q=>seen.has(String(q.id))))));
+  return [...unseen,...seenQs]
+    .filter((q,i,a)=>a.findIndex(x=>String(x.id)===String(q.id))===i);
 }
 function isProblemMcq(q){
   const text=String(q.q||"")+" "+(q.options||[]).join(" ");
@@ -2665,7 +2875,7 @@ function convertMcqToEssay(q){
   const answer="الإجابة: "+correct+(q.explanation?"\n"+q.explanation:"");
   const keywords=[...new Set(stemNorm(correct+" "+(q.explanation||"")).split(" ")
     .filter(w=>w.length>2))].slice(0,8);
-  return {id:"conv:"+q.id,q:q.q,type:isProblemMcq(q)?"problem":"theory",
+  return {id:"conv:"+q.id,q:q.q,figure:q.figure,type:isProblemMcq(q)?"problem":"theory",
     marks:2,points:[{point:answer,marks:2,keywords}],
     source:"محول من سؤال اختيارات وزاري — "+(q.source||""),
     verified:true,cat:"ministry"};
@@ -2686,10 +2896,14 @@ function englishParagraph(unit,index){
        keywords:["first","also","however","finally"]},
       {point:"اللغة: قواعد ومفردات وإملاء وعلامات ترقيم صحيحة في حدود 120 كلمة.",marks:2,
        keywords:[topic.title.toLowerCase().split(" ")[0]||"paragraph"]}],
-    source:topic.source,verified:true,cat:"ministry"};
+    source:topic.source,verified:false,cat:"training"};
 }
 function drawChapterPair(pools,seenMcq,seenEssay){
-  const mcqCand=balancedCandidates(pools.mcqParts,seenMcq);
+  seenMcq=(seenMcq||[]).map(String);seenEssay=(seenEssay||[]).map(String);
+  /* A question seen converted-to-essay counts as seen for MCQ too. */
+  const seenMcqEff=[...seenMcq,
+    ...seenEssay.filter(id=>id.startsWith("conv:")).map(id=>id.slice(5))];
+  const mcqCand=balancedCandidates(pools.mcqParts,seenMcqEff);
   const essayCand=balancedCandidates(pools.essayParts,seenEssay);
   function attempt(mode){
     const stems=[];let mcq=[],essay=[];
@@ -2711,7 +2925,11 @@ function drawChapterPair(pools,seenMcq,seenEssay){
     if(essay.length<CHAPTER_TARGET){
       const used=new Set(mcq.map(q=>String(q.id)));
       const rest=mcqCand.filter(q=>!used.has(String(q.id)));
-      const ordered=[...rest.filter(isProblemMcq),...rest.filter(q=>!isProblemMcq(q))];
+      const seenConv=new Set(seenEssay.filter(id=>id.startsWith("conv:"))
+        .map(id=>id.slice(5)));
+      const ordered=[...rest].sort((a,b)=>
+        ((seenConv.has(String(a.id))?1:0)-(seenConv.has(String(b.id))?1:0))
+        ||((isProblemMcq(a)?0:1)-(isProblemMcq(b)?0:1)));
       for(const q of ordered){if(essay.length>=CHAPTER_TARGET)break;
         if(accept(q.q)){essay.push(convertMcqToEssay(q));converted++}}
     }
@@ -2727,14 +2945,77 @@ function drawChapterPair(pools,seenMcq,seenEssay){
   if(pools.subjectId==="english"){
     const list=ENGLISH_PARAGRAPHS[pools.unit]||[];
     if(list.length){
-      const para=englishParagraph(pools.unit,Math.floor(Math.random()*list.length));
+      const seenPara=new Set(seenEssay.filter(id=>id.startsWith("para:"))
+        .map(id=>parseInt(id.slice(5))));
+      let idxs=list.map((_,i)=>i).filter(i=>!seenPara.has(i));
+      if(!idxs.length){
+        const last=[...seenEssay].reverse().find(id=>id.startsWith("para:"));
+        const lastIdx=last?parseInt(last.slice(5)):-1;
+        idxs=list.map((_,i)=>i).filter(i=>i!==lastIdx);
+        if(!idxs.length)idxs=[0];
+      }
+      const para=englishParagraph(pools.unit,
+        idxs[Math.floor(Math.random()*idxs.length)]);
       if(para)best.essay=[...best.essay,para];
     }
   }
   return best;
 }
 function chapterSeenLesson(unit){return "__chapter__|"+unit}
-function chapterPairFor(subjectId,unit,pools){
+function drawChapterSection(pools,section,seenIds,avoidQuestions,excludeIds){
+  seenIds=(seenIds||[]).map(String);
+  const exclude=new Set((excludeIds||[]).map(String));
+  const stems=(avoidQuestions||[]).map(q=>q.q);
+  const picked=[];
+  const accept=q=>{
+    if(exclude.has(String(q.id))||picked.some(x=>String(x.id)===String(q.id)))
+      return false;
+    if(stems.some(t=>stemsSimilar(t,q.q)))return false;
+    stems.push(q.q);picked.push(q);return true;
+  };
+  if(section==="mcq"){
+    const seenEff=[...seenIds,
+      ...seenIds.filter(id=>id.startsWith("conv:")).map(id=>id.slice(5))];
+    for(const q of balancedCandidates(pools.mcqParts,seenEff)){
+      if(picked.length>=CHAPTER_TARGET)break;
+      accept(q);
+    }
+    return picked;
+  }
+  for(const q of balancedCandidates(pools.essayParts,seenIds)){
+    if(picked.length>=CHAPTER_TARGET)break;
+    accept(q);
+  }
+  if(picked.length<CHAPTER_TARGET){
+    const seenConv=new Set(seenIds.filter(id=>id.startsWith("conv:"))
+      .map(id=>id.slice(5)));
+    const rest=balancedCandidates(pools.mcqParts,[...seenConv])
+      .filter(q=>!exclude.has(String(q.id))&&!exclude.has("conv:"+q.id));
+    const ordered=[...rest].sort((a,b)=>
+      ((seenConv.has(String(a.id))?1:0)-(seenConv.has(String(b.id))?1:0))
+      ||((isProblemMcq(a)?0:1)-(isProblemMcq(b)?0:1)));
+    for(const q of ordered){
+      if(picked.length>=CHAPTER_TARGET)break;
+      accept(convertMcqToEssay(q));
+    }
+  }
+  if(pools.subjectId==="english"){
+    const list=ENGLISH_PARAGRAPHS[pools.unit]||[];
+    if(list.length){
+      const seenPara=new Set(seenIds.filter(id=>id.startsWith("para:"))
+        .map(id=>parseInt(id.slice(5))));
+      let idxs=list.map((_,i)=>i)
+        .filter(i=>!seenPara.has(i)&&!exclude.has("para:"+i));
+      if(!idxs.length)idxs=list.map((_,i)=>i).filter(i=>!exclude.has("para:"+i));
+      if(!idxs.length)idxs=[0];
+      const para=englishParagraph(pools.unit,
+        idxs[Math.floor(Math.random()*idxs.length)]);
+      if(para)picked.push(para);
+    }
+  }
+  return picked;
+}
+function chapterPairFor(subjectId,unit,pools,section){
   const base=chapterSeenLesson(unit);
   const done=S.seen[seenKey(subjectId,base,"pairDone")]||[];
   const mcqIds=S.seen[seenKey(subjectId,base,"pairMcq")];
@@ -2747,7 +3028,32 @@ function chapterPairFor(subjectId,unit,pools){
       (String(id).startsWith("para:")?englishParagraph(unit,parseInt(String(id).slice(5))||0)
       :String(id).startsWith("conv:")&&mcqById.get(String(id).slice(5))
         ?convertMcqToEssay(mcqById.get(String(id).slice(5))):null)).filter(Boolean);
-    if(mcq.length||essay.length)return {mcq,essay,converted:essay.filter(q=>String(q.id).startsWith("conv:")).length};
+    if(mcq.length||essay.length){
+      const cur={mcq,essay,converted:essay.filter(q=>String(q.id).startsWith("conv:")).length};
+      /* Restarting a section that was already submitted draws fresh
+         questions for THAT section (unseen-first at chapter level,
+         previous set deprioritised, dissimilar to the kept section)
+         instead of serving the identical set again. */
+      if(section&&(section==="mcq"||section==="essay")&&done.includes(section)){
+        const other=section==="mcq"?"essay":"mcq";
+        const seenIds=[...(S.seen[seenKey(subjectId,base,section)]||[]),
+          ...cur[section].map(q=>String(q.id))];
+        const excludeIds=section==="essay"
+          ?cur.mcq.flatMap(q=>[String(q.id),"conv:"+q.id])
+          :cur.essay.filter(q=>String(q.id).startsWith("conv:"))
+             .map(q=>String(q.id).slice(5));
+        const fresh=drawChapterSection(pools,section,seenIds,cur[other],excludeIds);
+        if(fresh.length){
+          cur[section]=fresh;
+          cur.converted=cur.essay.filter(q=>String(q.id).startsWith("conv:")).length;
+          S.seen[seenKey(subjectId,base,"pairMcq")]=cur.mcq.map(q=>String(q.id));
+          S.seen[seenKey(subjectId,base,"pairEssay")]=cur.essay.map(q=>String(q.id));
+          S.seen[seenKey(subjectId,base,"pairDone")]=done.filter(x=>x!==section);
+          save();
+        }
+      }
+      return cur;
+    }
   }
   const sel=drawChapterPair(pools,
     S.seen[seenKey(subjectId,base,"mcq")]||[],
@@ -2762,10 +3068,11 @@ function markChapterPairDone(subjectId,unit,section){
   const k=seenKey(subjectId,chapterSeenLesson(unit),"pairDone");
   const done=new Set(S.seen[k]||[]);done.add(section);S.seen[k]=[...done];
 }
-function addMistake(m){
+function addMistake(m,state){
+  const st=state||S;
   const key=norm(m.q)+"|"+(m.subjectId||"");
-  if(S.mistakes.some(x=>norm(x.q)+"|"+(x.subjectId||"")===key))return;
-  S.mistakes.push({id:uid(),date:todayKey(),...m});
+  if(st.mistakes.some(x=>norm(x.q)+"|"+(x.subjectId||"")===key))return;
+  st.mistakes.push({id:uid(),date:todayKey(),...m});
 }
 function examShell(inner){
   return '<div class="shell"><aside class="sidebar">'
@@ -2799,10 +3106,10 @@ async function loadTrainingPool(subjectId,lesson,kind){
   const key=Object.keys(lessons).find(k=>norm(k)===norm(lesson));
   const qs=key?lessons[key]:[];
   if(kind==="mcq")return qs.filter(q=>(q.options||[]).length).map(q=>({
-    id:q.id,q:q.q,options:q.options,correct:q.correctIndex,
+    id:q.id,q:q.q,figure:q.figure,options:q.options,correct:q.correctIndex,
     explanation:q.answer,source:q.source,cat:"training"}));
   return qs.filter(q=>!(q.options||[]).length).map(q=>({
-    id:q.id,q:q.q,type:"theory",marks:4,source:q.source,cat:"training",
+    id:q.id,q:q.q,figure:q.figure,type:"theory",marks:4,source:q.source,cat:"training",
     points:[{point:q.answer,marks:4,keywords:[]}]}));
 }
 /* ================= MCQ exam ================= */
@@ -2836,7 +3143,8 @@ async function renderExam(){
   if(examState.phase==="setup"){
     const pool=examState.pool;
     const isChapter=v.lesson==="__chapter__";
-    const seenCount=(S.seen[seenKey(v.subjectId,isChapter?chapterSeenLesson(v.unit):v.lesson,"mcq")]||[]).length;
+    const seenCount=(S.seen[seenKey(v.subjectId,isChapter?chapterSeenLesson(v.unit):v.lesson,"mcq",
+      {unit:v.unit,training:!!v.training})]||[]).length;
     app.innerHTML=examShell(head+'<section class="card glass rise" style="max-width:640px"><h2>'+(isChapter?"شامل اختياري — 42 سؤال":"كام سؤال؟")+'</h2>'
       +(isChapter
         ?'<p class="muted" style="line-height:1.95">امتحان شامل على الباب كله زي امتحان آخر السنة: <b>42 سؤال اختياري معتمدة من الوزارة فقط لا غير</b> (مفيش تدريبي)، من كل دروس الباب، ومفيش سؤال شبه سؤال في المقالي الشامل. بنك الباب المعتمد <b>'+pool.length+'</b> سؤال، والأسئلة بتتجدد ومش بتتكرر قبل ما تخلص. لو الباب معندوش 42 سؤال معتمد مختلف، الامتحان هيبقى بأكبر عدد صادق متاح.</p>'
@@ -2851,8 +3159,9 @@ async function renderExam(){
     $$("[data-count]").forEach(b=>b.onclick=()=>{examState.count=+b.dataset.count;renderExam()});
     $("#exam-start").onclick=()=>{
       examState.questions=v.lesson==="__chapter__"
-        ?chapterPairFor(v.subjectId,v.unit,examState.pools).mcq
-        :orderPool(pool,v.subjectId,v.lesson,"mcq",Math.min(examState.count,pool.length));
+        ?chapterPairFor(v.subjectId,v.unit,examState.pools,"mcq").mcq
+        :orderPool(pool,v.subjectId,v.lesson,"mcq",Math.min(examState.count,pool.length),
+           {unit:v.unit,training:!!v.training});
       examState.answers={};examState.phase="run";examState.startedAt=Date.now();renderExam();window.scrollTo(0,0)};
     return;
   }
@@ -2895,24 +3204,30 @@ async function renderExam(){
     if(answered<qs.length&&!confirm("لسه فيه "+(qs.length-answered)+" سؤال من غير إجابة. تسلّم برضه؟"))return;
     qs.forEach((q,i)=>{
       if(examState.answers[i]!==q.correct){
-        addMistake({q:q.q,subjectId:v.subjectId,subjectName:s?s.name:"",lesson:v.lesson,
+        addMistake({q:q.q,figure:q.figure,subjectId:v.subjectId,subjectName:s?s.name:"",
+          lesson:v.lesson==="__chapter__"?"شامل — "+v.unit:v.lesson,
           options:q.options,correct:q.correct,correctText:(q.options||[])[q.correct]||"",
           explanation:q.explanation||"",source:q.source||"",type:"mcq"});
       }});
     if(v.lesson==="__chapter__"){markSeen(v.subjectId,chapterSeenLesson(v.unit),"mcq",qs);
       markChapterPairDone(v.subjectId,v.unit,"mcq")}
-    else markSeen(v.subjectId,v.lesson,"mcq",qs);
+    else markSeen(v.subjectId,v.lesson,"mcq",qs,{unit:v.unit,training:!!v.training});
     const sc=qs.filter((q,i)=>examState.answers[i]===q.correct).length;
     S.scores.push({id:uid(),title:"اختيارات — "+(v.lesson==="__chapter__"?"شامل "+v.unit:v.lesson),score:sc,total:qs.length,date:todayKey(),kind:"mcq"});
     logSession(Math.max(1,Math.round((Date.now()-examState.startedAt)/60000)));
     save();examState.phase="result";renderExam();window.scrollTo(0,0)};
   const again=$("#exam-again");if(again)again.onclick=()=>{examState.phase="setup";renderExam();window.scrollTo(0,0)};
-  const tl=$("#exam-to-lesson");if(tl)tl.onclick=()=>{examState=null;go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+  const tl=$("#exam-to-lesson");if(tl)tl.onclick=()=>{examState=null;goBackFromExam(v)};
+}
+function goBackFromExam(v){
+  /* Chapter exams return to the subject page, never to a fake
+     "__chapter__" lesson. */
+  if(v.lesson==="__chapter__")go("lessons",{type:"subject",subjectId:v.subjectId});
+  else go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson});
 }
 function bindExamBack(v){
   const b=$("#exam-back");
-  if(b)b.onclick=()=>{examState=null;essayState=null;
-    go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+  if(b)b.onclick=()=>{examState=null;essayState=null;goBackFromExam(v)};
 }
 
 /* ================= essay exam ================= */
@@ -2970,8 +3285,9 @@ async function renderEssay(){
     const start=$("#essay-start");
     if(start)start.onclick=()=>{
       essayState.questions=v.lesson==="__chapter__"
-        ?chapterPairFor(v.subjectId,v.unit,essayState.pools).essay
-        :orderPool(filtered,v.subjectId,v.lesson,"essay",Math.min(essayState.count,filtered.length));
+        ?chapterPairFor(v.subjectId,v.unit,essayState.pools,"essay").essay
+        :orderPool(filtered,v.subjectId,v.lesson,"essay",Math.min(essayState.count,filtered.length),
+           {unit:v.unit,training:!!v.training});
       essayState.answers={};essayState.shown={};essayState.grades={};essayState.scoreId=null;
       essayState.phase="run";essayState.startedAt=Date.now();renderEssay();window.scrollTo(0,0)};
     return;
@@ -3026,38 +3342,59 @@ async function renderEssay(){
     essayState.grades[i].marks=val;saveScoreEssay(v);renderEssay()});
   const submit=$("#essay-submit");
   if(submit)submit.onclick=async()=>{
-    essayState.grading=true;renderEssay();
+    /* Pin profile + exam state at submit: AI grading may take a while,
+       and switching profile/tab meanwhile must not move the result. */
+    const st=essayState,cap=captureProfile();
+    st.grading=true;renderEssay();
     for(let i=0;i<qs.length;i++){
-      essayState.grades[i]=await gradeEssay(qs[i],essayState.answers[i]||"");
+      st.grades[i]=await gradeEssay(qs[i],st.answers[i]||"",cap.keys);
     }
+    if(cap.resetGen!==resetGeneration)return; /* data reset while grading */
+    const target=resolveCaptured(cap);
     qs.forEach((q,i)=>{
-      const g=essayState.grades[i];
+      const g=st.grades[i];
       if(g.missed&&g.missed.length){
-        addMistake({q:q.q,subjectId:v.subjectId,subjectName:s?s.name:"",lesson:v.lesson,
-          correctText:"",explanation:"نقط فاتتك: "+g.missed.join(" • "),source:q.source||"",type:"essay"});
+        addMistake({q:q.q,figure:q.figure,subjectId:v.subjectId,subjectName:s?s.name:"",
+          lesson:v.lesson==="__chapter__"?"شامل — "+v.unit:v.lesson,
+          correctText:"",explanation:"نقط فاتتك: "+g.missed.join(" • "),source:q.source||"",type:"essay"},
+          target.state);
       }});
-    if(v.lesson==="__chapter__"){markSeen(v.subjectId,chapterSeenLesson(v.unit),"essay",qs);
-      markChapterPairDone(v.subjectId,v.unit,"essay")}
-    else markSeen(v.subjectId,v.lesson,"essay",qs);
-    logSession(Math.max(1,Math.round((Date.now()-essayState.startedAt)/60000)));
-    essayState.grading=false;essayState.phase="result";
-    saveScoreEssay(v);save();renderEssay();window.scrollTo(0,0)};
+    if(v.lesson==="__chapter__"){
+      markSeen(v.subjectId,chapterSeenLesson(v.unit),"essay",qs,{state:target.state});
+      if(target.state===S)markChapterPairDone(v.subjectId,v.unit,"essay");
+      else{
+        const k=seenKey(v.subjectId,chapterSeenLesson(v.unit),"pairDone",{state:target.state});
+        const doneSet=new Set(target.state.seen[k]||[]);doneSet.add("essay");
+        target.state.seen[k]=[...doneSet];
+      }
+    }
+    else markSeen(v.subjectId,v.lesson,"essay",qs,
+      {unit:v.unit,training:!!v.training,state:target.state});
+    logSession(Math.max(1,Math.round((Date.now()-st.startedAt)/60000)),target.state,target.key);
+    st.grading=false;st.phase="result";
+    saveScoreEssay(v,target.state,st,target.key);
+    saveState(target.state,target.key);
+    if(essayState===st&&route.view===v&&activeDataKey===cap.key){
+      renderEssay();window.scrollTo(0,0);
+    }else toast("اتصحح المقالي واتسجلت نتيجته في بروفايلك ✅");
+  };
   const again=$("#essay-again");if(again)again.onclick=()=>{essayState.phase="setup";renderEssay();window.scrollTo(0,0)};
-  const tl=$("#essay-to-lesson");if(tl)tl.onclick=()=>{essayState=null;go("lessons",{type:"lesson",subjectId:v.subjectId,unit:v.unit,lesson:v.lesson})};
+  const tl=$("#essay-to-lesson");if(tl)tl.onclick=()=>{essayState=null;goBackFromExam(v)};
 }
 function round1(n){return Math.round(n*10)/10}
-function saveScoreEssay(v){
-  const qs=essayState.questions;
+function saveScoreEssay(v,state,st,key){
+  const target=state||S,exam=st||essayState;
+  const qs=exam.questions;
   const total=qs.reduce((a,q)=>a+(q.marks||0),0);
-  const got=round1(qs.reduce((a,q,i)=>a+(essayState.grades[i]?essayState.grades[i].marks:0),0));
+  const got=round1(qs.reduce((a,q,i)=>a+(exam.grades[i]?exam.grades[i].marks:0),0));
   const title="مقالي — "+(v.lesson==="__chapter__"?"شامل "+v.unit:v.lesson);
-  if(essayState.scoreId){
-    const sc=S.scores.find(x=>x.id===essayState.scoreId);
-    if(sc){sc.score=got;sc.total=total;save();return}
+  if(exam.scoreId){
+    const sc=target.scores.find(x=>x.id===exam.scoreId);
+    if(sc){sc.score=got;sc.total=total;saveState(target,key||(target===S?activeDataKey:null));return}
   }
-  essayState.scoreId=uid();
-  S.scores.push({id:essayState.scoreId,title,score:got,total,date:todayKey(),kind:"essay"});
-  save();
+  exam.scoreId=uid();
+  target.scores.push({id:exam.scoreId,title,score:got,total,date:todayKey(),kind:"essay"});
+  saveState(target,key||(target===S?activeDataKey:null));
 }
 function keywordGrade(q,answer){
   const ans=norm(answer);
@@ -3104,10 +3441,11 @@ async function testAiKey(provider,key){
     return{ok:false,message:"مفتاح "+name+" مش شغال ❌ مفيش نت أو الخدمة مش بترد."};
   }
 }
-async function gradeEssay(q,answer){
+async function gradeEssay(q,answer,keys){
   const fallback=keywordGrade(q,answer);
   if(!answer.trim())return fallback;
-  if(!S.settings.gemini&&!S.settings.groq)return fallback;
+  keys=keys||{gemini:S.settings.gemini,groq:S.settings.groq};
+  if(!keys.gemini&&!keys.groq)return fallback;
   const prompt="انت مصحح امتحان ثانوية عامة مصري. صحح إجابة الطالب على السؤال ده حسب نقط الإجابة النموذجية ودرجاتها.\n"
     +"السؤال: "+q.q+"\nالدرجة الكلية: "+(q.marks||0)+"\nنقط الإجابة النموذجية:\n"
     +(q.points||[]).map((p,i)=>(i+1)+". "+p.point+" ("+(p.marks||0)+" درجة)").join("\n")
@@ -3115,16 +3453,16 @@ async function gradeEssay(q,answer){
     +"\nرد بـ JSON بس من غير أي كلام تاني بالشكل ده: {\"marks\": رقم, \"feedback\": \"ملاحظة قصيرة بالعربي\", \"missed\": [\"النقط اللي فاتت الطالب\"]}";
   try{
     let text=null;
-    if(S.settings.gemini){
+    if(keys.gemini){
       const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
-        +encodeURIComponent(S.settings.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
+        +encodeURIComponent(keys.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
       if(r.ok){const j=await r.json();
         text=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text||"").join("")}
     }
-    if(!text&&S.settings.groq){
+    if(!text&&keys.groq){
       const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.groq},
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+keys.groq},
         body:JSON.stringify({model:"llama-3.3-70b-versatile",messages:[{role:"user",content:prompt}],temperature:0.2})});
       if(r.ok){const j=await r.json();text=j.choices&&j.choices[0]&&j.choices[0].message.content}
     }
@@ -3159,12 +3497,13 @@ function bindTrainingBack(){
   if(b)b.onclick=()=>{paragraphState=null;
     go("lessons",{type:"subject",subjectId:"english"})};
 }
-function saveTrainingScore(id,title,score,total,kind,keepBest){
-  const existing=S.scores.find(x=>x.id===id);
+function saveTrainingScore(id,title,score,total,kind,keepBest,state,key){
+  const target=state||S;
+  const existing=target.scores.find(x=>x.id===id);
   if(keepBest&&existing&&existing.score>=score)return;
-  S.scores=S.scores.filter(x=>x.id!==id);
-  S.scores.push({id,title,score,total,date:todayKey(),kind});
-  save();
+  target.scores=target.scores.filter(x=>x.id!==id);
+  target.scores.push({id,title,score,total,date:todayKey(),kind});
+  saveState(target,key||(target===S?activeDataKey:null));
 }
 function paraWordCount(text){return text.trim()?text.trim().split(/\s+/).length:0}
 function paraStem(w){
@@ -3213,10 +3552,11 @@ function paragraphKeywordGrade(topic,text){
   if(missed.length)feedback+=" جرّب تستخدم: "+missed.join(", ")+".";
   return{marks,feedback,missed,method:"keyword"};
 }
-async function gradeParagraph(topic,text){
+async function gradeParagraph(topic,text,keys){
   const fallback=paragraphKeywordGrade(topic,text);
   if(!text.trim())return fallback;
-  if(!S.settings.gemini&&!S.settings.groq)return fallback;
+  keys=keys||{gemini:S.settings.gemini,groq:S.settings.groq};
+  if(!keys.gemini&&!keys.groq)return fallback;
   const prompt="انت مصحح لغة إنجليزية لطالب ثانوية عامة مصري. صحح فقرة الطالب دي كتدريب كتابة من 10 درجات:\n"
     +"- المحتوى والأفكار وارتباطها بالموضوع: 4 درجات\n"
     +"- التنظيم وروابط الجمل (connectors) وتسلسل الأفكار: درجتين\n"
@@ -3230,16 +3570,16 @@ async function gradeParagraph(topic,text){
     +'\nرد بـ JSON بس من غير أي كلام تاني بالشكل ده: {"marks": رقم من 0 ل10, "feedback": "ملاحظة قصيرة بالعربي فيها نقطة قوة وحاجة يطوّرها", "missed": ["أفكار أو كلمات مهمة فاتت الطالب"]}';
   try{
     let text2=null;
-    if(S.settings.gemini){
+    if(keys.gemini){
       const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
-        +encodeURIComponent(S.settings.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
+        +encodeURIComponent(keys.gemini),{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
       if(r.ok){const j=await r.json();
         text2=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text||"").join("")}
     }
-    if(!text2&&S.settings.groq){
+    if(!text2&&keys.groq){
       const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":"Bearer "+S.settings.groq},
+        headers:{"Content-Type":"application/json","Authorization":"Bearer "+keys.groq},
         body:JSON.stringify({model:"llama-3.3-70b-versatile",messages:[{role:"user",content:prompt}],temperature:0.2})});
       if(r.ok){const j=await r.json();text2=j.choices&&j.choices[0]&&j.choices[0].message.content}
     }
@@ -3344,12 +3684,19 @@ async function renderParagraph(){
     if(!st.text.trim()){st.warn="اكتب فقرتك الأول وبعدين دوس تصحيح.";renderParagraph();return}
     st.warn=paraWordCount(st.text)<80
       ?"الفقرة قصيرة — حاول توصل لحوالي 120 كلمة. هنصحّح اللي كتبته برضو.":"";
+    const cap=captureProfile(),textAtStart=st.text;
     st.grading=true;renderParagraph();
-    const grade=await gradeParagraph(open,st.text);
+    const grade=await gradeParagraph(open,textAtStart,cap.keys);
+    if(cap.resetGen!==resetGeneration)return; /* data reset while grading */
+    const target=resolveCaptured(cap);
     st.grade=grade;st.grading=false;
     saveTrainingScore("para-"+open.id,"✍️ تدريب كتابة — "+open.topic,
-      grade.marks,10,"paragraph",false);
-    renderParagraph();window.scrollTo(0,0)};
+      grade.marks,10,"paragraph",false,target.state,target.key);
+    if(paragraphState===st&&route.view&&route.view.type==="paragraph"
+       &&activeDataKey===cap.key){
+      renderParagraph();window.scrollTo(0,0);
+    }else toast("اتصحح البراجراف واتسجلت نتيجته في بروفايلك ✅");
+  };
   const again=$("#para-again");
   if(again)again.onclick=()=>{st.grade=null;renderParagraph()};
   const next=$("#para-next");
@@ -3466,7 +3813,7 @@ function renderMistakeExam(){
         +'<span class="badge">'+(it.kind==="mcq"?"اختيارات":"مراجعة")+"</span>"
         +(done?'<span class="badge">'+(solved?"اتصلحت ✅":"لسه ❌")+"</span>":"")
         +"</div>"
-        +qHTML(m.q)
+        +qHTML(m.q,m.figure)
         +(m.source?'<p class="src">المصدر: '+esc(m.source)+"</p>":"")
         +body+"</article>"}).join("")+"</div>"
       +(done?"":'<button class="btn block press" id="me-submit" style="margin-top:20px;min-height:58px;font-size:18px">سلّم الامتحان ✓</button>')
@@ -3551,7 +3898,10 @@ try{
       const d=snap.data()||{};
       let parsed=null;
       try{parsed=typeof d.state==="string"?JSON.parse(d.state):d.state}catch(e){parsed=null}
-      if(!parsed||typeof parsed!=="object")return null;
+      /* The doc exists: an unreadable state is corrupt cloud data, not
+         an empty account — never let sync upload over it. */
+      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))
+        return {corrupt:true,updatedAt:typeof d.updatedAt==="number"?d.updatedAt:0};
       return {snapshot:parsed,updatedAt:typeof d.updatedAt==="number"?d.updatedAt:0};
     },
     upload:(uid,snapshot,updatedAt)=>setDoc(doc(db,"users",uid),

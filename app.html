@@ -2219,16 +2219,16 @@ async function viewLesson(view,v){
     wrap.style.display="";
     btn.onclick=()=>{const zone=$("#training-zone");
       if(zone.innerHTML){zone.innerHTML="";return}
-      zone.innerHTML='<h3>✏️ أسئلة تدريبية — '+qs.length+' سؤال</h3>'+qs.map((q,i)=>
-        '<section class="card glass" style="margin:10px 0"><p class="muted small">'+(i+1)+'. '+esc(q.typeLabel||"")+'</p>'
-        +'<p style="white-space:pre-line">'+esc(q.q)+'</p>'
-        +((q.options||[]).map((o,oi)=>'<p>'+("أبجدهو"[oi]||oi)+' ) '+esc(o)+'</p>').join(""))
-        +'<p class="muted small">'+esc(q.source)+'</p>'
-        +'<button class="btn ghost press" data-tr-show="'+i+'">👁️ إظهار الإجابة النموذجية</button>'
-        +'<div id="tr-ans-'+i+'" style="display:none;margin-top:10px;white-space:pre-line">'+esc(q.answer||"الإجابة النموذجية بتجهز")+'</div></section>').join("");
-      $$("[data-tr-show]").forEach(b=>b.onclick=()=>{const a=$("#tr-ans-"+b.dataset.trShow);
-        const show=a.style.display==="none";a.style.display=show?"":"none";
-        b.textContent=show?"🙈 إخفاء الإجابة النموذجية":"👁️ إظهار الإجابة النموذجية"})};
+      const mcqN=qs.filter(q=>(q.options||[]).length).length;
+      const essayN=qs.length-mcqN;
+      zone.innerHTML='<div class="action-grid" style="margin-top:11px">'
+        +(mcqN?'<button class="btn press" id="training-exam">📝 امتحان تدريبي '+mcqN+'</button>':"")
+        +(essayN?'<button class="btn violet press" id="training-essay">✍️ مقالي تدريبي '+essayN+'</button>':"")
+        +"</div>";
+      const te=$("#training-exam");
+      if(te)te.onclick=()=>go("lessons",{type:"exam",subjectId:s.id,unit:v.unit,lesson:v.lesson,training:true});
+      const ts=$("#training-essay");
+      if(ts)ts.onclick=()=>go("lessons",{type:"essay",subjectId:s.id,unit:v.unit,lesson:v.lesson,training:true})};
   }catch(e){}})()}
   renderRecordings(lk);
   renderPhotos(lk);
@@ -2793,17 +2793,30 @@ async function loadLessonQuestions(subjectId,unit,lesson,kind){
   return entry&&Array.isArray(entry.questions)?entry.questions:[];
 }
 
+async function loadTrainingPool(subjectId,lesson,kind){
+  const tr=await loadTraining();
+  const lessons=(tr.subjects[subjectId]||{}).lessons||{};
+  const key=Object.keys(lessons).find(k=>norm(k)===norm(lesson));
+  const qs=key?lessons[key]:[];
+  if(kind==="mcq")return qs.filter(q=>(q.options||[]).length).map(q=>({
+    id:q.id,q:q.q,options:q.options,correct:q.correctIndex,
+    explanation:q.answer,source:q.source,cat:"training"}));
+  return qs.filter(q=>!(q.options||[]).length).map(q=>({
+    id:q.id,q:q.q,type:"theory",marks:4,source:q.source,cat:"training",
+    points:[{point:q.answer,marks:4,keywords:[]}]}));
+}
 /* ================= MCQ exam ================= */
 let examState=null;
 async function renderExam(){
   const v=route.view;const app=$("#app");
-  if(!examState||examState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq"){
-    examState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq",phase:"loading",count:v.lesson==="__chapter__"?42:10,pool:null,pools:null,questions:[],answers:{},startedAt:null};
+  if(!examState||examState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq"+(v.training?"|training":"")){
+    examState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|mcq"+(v.training?"|training":""),phase:"loading",count:v.lesson==="__chapter__"?42:10,pool:null,pools:null,questions:[],answers:{},startedAt:null};
     app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة الدرس…"));bindShell();
     try{
       await ensureCurriculum();
       if(v.lesson==="__chapter__"){examState.pools=await loadChapterPools(v.subjectId,v.unit);
         examState.pool=examState.pools.mcq}
+      else if(v.training)examState.pool=await loadTrainingPool(v.subjectId,v.lesson,"mcq");
       else examState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"mcq");
       examState.phase=examState.pool.length?"setup":"empty";
     }catch(e){examState.phase="error"}
@@ -2908,14 +2921,15 @@ function essayType(q){
 }
 async function renderEssay(){
   const v=route.view;const app=$("#app");
-  if(!essayState||essayState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay"){
-    essayState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay",phase:"loading",count:v.lesson==="__chapter__"?42:5,typeFilter:"all",
+  if(!essayState||essayState.key!==v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay"+(v.training?"|training":"")){
+    essayState={key:v.subjectId+"|"+v.unit+"|"+v.lesson+"|essay"+(v.training?"|training":""),phase:"loading",count:v.lesson==="__chapter__"?42:5,typeFilter:"all",
       pool:null,pools:null,questions:[],answers:{},shown:{},grades:{},startedAt:null,grading:false};
     app.innerHTML=examShell(loadingHTML("بنجهّز أسئلة المقالي…"));bindShell();
     try{
       await ensureCurriculum();
       if(v.lesson==="__chapter__"){essayState.pools=await loadChapterPools(v.subjectId,v.unit);
         essayState.pool=essayState.pools.essay}
+      else if(v.training)essayState.pool=await loadTrainingPool(v.subjectId,v.lesson,"essay");
       else essayState.pool=await loadLessonQuestions(v.subjectId,v.unit,v.lesson,"essay");
       essayState.phase=(essayState.pool.length||(essayState.pools&&essayState.pools.mcq.length))?"setup":"empty";
     }catch(e){essayState.phase="error"}

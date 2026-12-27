@@ -2843,7 +2843,9 @@ async function renderExam(){
         :'<p class="muted" style="line-height:1.95">الدرس فيه <b>'+pool.length+'</b> سؤال، وانت شفت منهم '+Math.min(seenCount,pool.length)
           +'. كل مرة بنبدأ بالأسئلة اللي ما شفتهاش، وأسئلة الوزارة الأول.</p>'
           +'<div class="chips">'+[5,10,20].map(n=>'<button class="chip press '+(examState.count===n?"on":"")+'" data-count="'+n+'">'
-            +Math.min(n,pool.length)+" سؤال</button>").join("")+"</div>")
+            +Math.min(n,pool.length)+" سؤال</button>").join("")
+          +(v.training&&pool.length>20?'<button class="chip press '+(examState.count===pool.length?"on":"")+'" data-count="'+pool.length+'">كل الأسئلة ('+pool.length+')</button>':"")
+          +"</div>")
       +'<button class="btn block press" id="exam-start" style="margin-top:18px">ابدأ الامتحان 🚀</button></section>');
     bindShell();bindExamBack(v);
     $$("[data-count]").forEach(b=>b.onclick=()=>{examState.count=+b.dataset.count;renderExam()});

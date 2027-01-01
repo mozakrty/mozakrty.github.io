@@ -2467,6 +2467,78 @@ async function renderPhotos(lk){
 
 /* ================= backlog ================= */
 let backlogFilter="all",backlogEditId=null;
+const BL_MANUAL="__manual__",BL_CUSTOM_UNIT="__custom_unit__",BL_CUSTOM_SUBJECT="__custom_subject__";
+function blLessonTitle(lesson){return typeof lesson==="string"?lesson:String((lesson&&lesson.t)||"")}
+function blUnits(subject){return subject&&Array.isArray(subject.units)?subject.units:[]}
+function blLessons(unit){return unit&&Array.isArray(unit.lessons)?unit.lessons:[]}
+function blEditingSelection(curr,editing){
+  const subjects=(curr&&curr.subjects)||[];
+  if(!editing)return{subjectId:subjects.length?subjects[0].id:"",unitIndex:-1,lessonIndex:-1,
+    manual:false,customSubject:false,customUnit:false};
+  const subject=subjects.find(s=>s.id===editing.subjectId);
+  if(!subject)return{subjectId:BL_CUSTOM_SUBJECT,unitIndex:-1,lessonIndex:-1,manual:true,
+    customSubject:true,customUnit:!!editing.unit};
+  const units=blUnits(subject);
+  let unitIndex=units.findIndex(u=>u.name===editing.unit);
+  let lessonIndex=unitIndex>=0
+    ?blLessons(units[unitIndex]).findIndex(l=>blLessonTitle(l)===editing.lesson):-1;
+  if(lessonIndex<0&&!editing.unit){
+    units.some((unit,ui)=>{
+      const li=blLessons(unit).findIndex(l=>blLessonTitle(l)===editing.lesson);
+      if(li<0)return false;
+      unitIndex=ui;lessonIndex=li;return true;
+    });
+  }
+  if(lessonIndex<0)return{subjectId:subject.id,unitIndex,lessonIndex:-1,manual:true,
+    customSubject:false,customUnit:unitIndex<0&&!!editing.unit};
+  return{subjectId:subject.id,unitIndex,lessonIndex,manual:false,
+    customSubject:false,customUnit:false};
+}
+function blSubjectOptions(curr,editing,selection){
+  const subjects=(curr&&curr.subjects)||[];
+  let html=subjects.map(s=>'<option value="'+esc(s.id)+'"'
+    +(selection.subjectId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("");
+  if(selection.customSubject){
+    html+='<option value="'+BL_CUSTOM_SUBJECT+'" selected>'
+      +esc((editing&&(editing.subjectName||editing.subjectId))||"مادة غير موجودة في المنهج")+"</option>";
+  }
+  return html||'<option value="">مفيش مواد متاحة</option>';
+}
+function blUnitOptions(subject,editing,selection){
+  const units=blUnits(subject);
+  let html="";
+  if(units.length){
+    html+='<option value=""'+(selection.unitIndex<0&&!selection.customUnit?" selected":"")
+      +">اختر الباب / الوحدة</option>";
+    html+=units.map((unit,i)=>'<option value="'+i+'"'
+      +(selection.unitIndex===i?" selected":"")+">"+esc(unit.name||("باب "+(i+1)))+"</option>").join("");
+  }else if(!selection.customUnit){
+    html+='<option value="" selected>مفيش أبواب في المادة دي</option>';
+  }
+  if(selection.customUnit){
+    html+='<option value="'+BL_CUSTOM_UNIT+'" selected>'
+      +esc((editing&&editing.unit)||"باب آخر")+"</option>";
+  }
+  return html;
+}
+function blLessonOptions(subject,unitIndex,manual,lessonIndex=-1){
+  const units=blUnits(subject);
+  const unit=unitIndex>=0?units[unitIndex]:null;
+  const lessons=blLessons(unit);
+  let html="";
+  if(!unit){
+    html+='<option value=""'+(manual?"":" selected")+">اختر الباب الأول</option>";
+  }else if(lessons.length){
+    html+='<option value=""'+(manual||lessonIndex>=0?"":" selected")+">اختر الدرس</option>";
+    html+=lessons.map((lesson,i)=>'<option value="'+i+'"'
+      +(lessonIndex===i?" selected":"")+">"+esc(blLessonTitle(lesson))+"</option>").join("");
+  }else{
+    html+='<option value=""'+(manual?"":" selected")+">مفيش دروس في الباب ده</option>";
+  }
+  html+='<option value="'+BL_MANUAL+'"'+(manual?" selected":"")
+    +">درس آخر — اكتبه بنفسك</option>";
+  return html;
+}
 async function viewBacklog(view){
   const curr=await ensureCurriculum();
   const open=S.backlog.filter(b=>!b.done);
@@ -2474,6 +2546,8 @@ async function viewBacklog(view){
     &&(b.doneDay===epochDayOfKey(todayKey())||b.date===todayKey()));
   const shown=backlogFilter==="all"?open:open.filter(b=>b.subjectId===backlogFilter);
   const editing=backlogEditId?S.backlog.find(b=>b.id===backlogEditId):null;
+  const selection=blEditingSelection(curr,editing);
+  const selectedSubject=curr.subjects.find(s=>s.id===selection.subjectId)||null;
   const prio={high:'<span class="badge" style="background:rgba(248,113,113,.16);border-color:rgba(248,113,113,.5);color:#fca5a5">🔥 مهم</span>',
     mid:'<span class="badge archive">متوسط</span>',low:'<span class="badge training">على مهلك</span>'};
   view.innerHTML='<h1 class="page rise">📌 المتراكم</h1>'
@@ -2481,10 +2555,16 @@ async function viewBacklog(view){
     +'<div class="grid grid-2" style="align-items:start">'
     +'<section class="card glass rise"><h2>'+(editing?"✏️ عدّل الدرس":"➕ ضيف درس للمتراكم")+"</h2>"
     +'<form id="backlog-form" class="stack" style="gap:11px">'
-    +'<select class="input" id="bl-subject">'+curr.subjects.map(s=>
-      '<option value="'+esc(s.id)+'"'+(editing&&editing.subjectId===s.id?" selected":"")+">"+esc(s.name)+"</option>").join("")+"</select>"
-    +'<input class="input" id="bl-lesson" placeholder="اسم الدرس" value="'+esc(editing?editing.lesson:"")+'">'
-    +'<select class="input" id="bl-priority">'
+    +'<select class="input" id="bl-subject" aria-label="المادة" style="min-width:0">'
+      +blSubjectOptions(curr,editing,selection)+"</select>"
+    +'<select class="input" id="bl-unit" aria-label="الباب / الوحدة" style="min-width:0">'
+      +blUnitOptions(selectedSubject,editing,selection)+"</select>"
+    +'<select class="input" id="bl-lesson-select" aria-label="الدرس" style="min-width:0">'
+      +blLessonOptions(selectedSubject,selection.unitIndex,selection.manual,selection.lessonIndex)+"</select>"
+    +'<input class="input" id="bl-lesson" aria-label="اسم درس آخر" placeholder="اسم الدرس" value="'
+      +esc(selection.manual&&editing?editing.lesson:"")+'" style="min-width:0;display:'
+      +(selection.manual?"block":"none")+'">'
+    +'<select class="input" id="bl-priority" aria-label="الأولوية" style="min-width:0">'
     +[["high","🔥 مهم — لازم يخلص الأول"],["mid","متوسط"],["low","على مهلك"]].map(([k,l])=>
       '<option value="'+k+'"'+(editing&&editing.priority===k?" selected":"")+">"+l+"</option>").join("")+"</select>"
     +'<button class="btn press" type="submit">'+(editing?"احفظ التعديل":"ضيف للمتراكم")+"</button>"
@@ -2507,12 +2587,56 @@ async function viewBacklog(view){
         +'<button class="btn ghost sm press" data-blundo="'+b.id+'">↩️ تراجع</button></div>').join("")
       :"")
     +"</section></div>";
+  const subjectSelect=$("#bl-subject"),unitSelect=$("#bl-unit"),
+    lessonSelect=$("#bl-lesson-select"),manualLesson=$("#bl-lesson");
+  const refreshManualLesson=()=>{
+    manualLesson.style.display=lessonSelect.value===BL_MANUAL?"block":"none";
+  };
+  const refreshLessonOptions=()=>{
+    const subject=subjectById(subjectSelect.value);
+    const unitIndex=unitSelect.value===""||unitSelect.value===BL_CUSTOM_UNIT
+      ?-1:Number(unitSelect.value);
+    lessonSelect.innerHTML=blLessonOptions(subject,unitIndex,false);
+    refreshManualLesson();
+  };
+  subjectSelect.onchange=()=>{
+    const subject=subjectById(subjectSelect.value);
+    unitSelect.innerHTML=blUnitOptions(subject,null,
+      {unitIndex:-1,customUnit:false,customSubject:false});
+    refreshLessonOptions();
+  };
+  unitSelect.onchange=refreshLessonOptions;
+  lessonSelect.onchange=refreshManualLesson;
+  refreshManualLesson();
   $("#backlog-form").onsubmit=e=>{e.preventDefault();
-    const sid=$("#bl-subject").value,lesson=$("#bl-lesson").value.trim(),priority=$("#bl-priority").value;
-    if(!lesson||lesson==="__chapter__"){toast("اكتب اسم الدرس");return}
-    const subj=subjectById(sid);
-    if(editing){Object.assign(editing,{subjectId:sid,subjectName:subj?subj.name:sid,lesson,priority});backlogEditId=null;toast("اتعدّل ✏️")}
-    else{S.backlog.push({id:uid(),subjectId:sid,subjectName:subj?subj.name:sid,lesson,unit:"",priority,done:false,created:todayKey()});toast("اتضاف للمتراكم 📌")}
+    const priority=$("#bl-priority").value;
+    const subject=subjectById(subjectSelect.value);
+    const sid=subject?subject.id:(editing?editing.subjectId:subjectSelect.value);
+    const subjectName=subject?subject.name
+      :(editing?(editing.subjectName||editing.subjectId):subjectSelect.value);
+    let unit="",lesson="";
+    if(lessonSelect.value===BL_MANUAL){
+      lesson=manualLesson.value.trim();
+      if(unitSelect.value===BL_CUSTOM_UNIT&&editing)unit=editing.unit||"";
+      else if(subject&&unitSelect.value!==""){
+        const selectedUnit=blUnits(subject)[Number(unitSelect.value)];
+        unit=selectedUnit?(selectedUnit.name||""):"";
+      }
+      if(!lesson||lesson==="__chapter__"){toast("اكتب اسم الدرس");return}
+    }else{
+      if(!subject||unitSelect.value===""||unitSelect.value===BL_CUSTOM_UNIT
+        ||lessonSelect.value===""){toast("اختر المادة والباب والدرس");return}
+      const selectedUnit=blUnits(subject)[Number(unitSelect.value)];
+      const selectedLesson=selectedUnit
+        ?blLessons(selectedUnit)[Number(lessonSelect.value)]:null;
+      if(!selectedUnit||!selectedLesson){toast("اختر المادة والباب والدرس");return}
+      unit=selectedUnit.name||"";
+      lesson=blLessonTitle(selectedLesson);
+      if(!lesson||lesson==="__chapter__"){toast("اختر الدرس");return}
+    }
+    if(!sid){toast("اختر المادة");return}
+    if(editing){Object.assign(editing,{subjectId:sid,subjectName,lesson,unit,priority});backlogEditId=null;toast("اتعدّل ✏️")}
+    else{S.backlog.push({id:uid(),subjectId:sid,subjectName,lesson,unit,priority,done:false,created:todayKey()});toast("اتضاف للمتراكم 📌")}
     save();render()};
   const cancel=$("#bl-cancel");if(cancel)cancel.onclick=()=>{backlogEditId=null;render()};
   $$("[data-blfilter]").forEach(b=>b.onclick=()=>{backlogFilter=b.dataset.blfilter;render()});
